@@ -218,7 +218,7 @@ what each owes now) and `POST /api/v1/people` with `{name}`. Each transaction in
 `GET /api/v1/owed` lists each person's charges, payments back, what's open, and payments that add
 up to some of their charges; `POST /api/v1/owed/link` with `{personId, txnId, chargeKeys}` ties a
 payment to charges, `POST /api/v1/owed/unlink` with `{txnId}` unties it, and
-`POST /api/v1/owed/dismiss` with `{personId, txnId}` stops suggesting it. `GET /api/v1/review`
+`POST /api/v1/owed/dismiss` with `{personId, txnId}` stops suggesting it. `POST /api/v1/owed/paid` with `{personId, chargeKeys, note?}` marks charges paid without a payment, and `POST /api/v1/owed/unpaid` with `{settleId}` undoes it. `GET /api/v1/review`
 carries `paybacks` (payment-app money in that adds up to someone's charges, to approve).
 
 Loyalty cards: `GET /api/v1/loyalty` (the household's cards, most used first), `POST` the same

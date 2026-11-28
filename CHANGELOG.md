@@ -3,6 +3,14 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.118.0]
+
+### Added
+- **Mark paid on Owed to You:** tick charges and mark them paid without linking a payment back
+  (cash, or settled another way), with an optional note. They move to Paid Back as "Marked paid"
+  and Undo reopens them. Budgets don't change: the owed share already left them when it was marked.
+  Database change (migration 0031). Phone: `POST /api/v1/owed/paid` and `/api/v1/owed/unpaid`.
+
 ## [0.117.1]
 
 ### Fixed

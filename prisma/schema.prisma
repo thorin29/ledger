@@ -690,13 +690,18 @@ model CategoryRule {
 /// charge's owed part (a split id) or, for a charge wholly theirs, its transaction id.
 model OwedLink {
   id            String          @id @default(cuid())
-  paybackId     String
-  payback       BankTransaction @relation("OwedPayback", fields: [paybackId], references: [id], onDelete: Cascade)
+  /// The payment back; empty when the charge was marked paid by hand (cash, settled another way).
+  paybackId     String?
+  payback       BankTransaction? @relation("OwedPayback", fields: [paybackId], references: [id], onDelete: Cascade)
   chargeKey     String
   amount        Decimal         @db.Decimal(12, 2)
+  /// Charges marked paid together share this, so Undo reopens them together.
+  settleId      String?
+  note          String?
   createdAt     DateTime        @default(now())
 
   @@index([paybackId])
+  @@index([settleId])
   @@index([chargeKey])
 }
 

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { OwedPerson } from "@/server/owed";
-import { approvePaybackAction, dismissPaybackAction, unlinkPaybackAction } from "../review/actions";
+import { approvePaybackAction, dismissPaybackAction, markPaidAction, unlinkPaybackAction, unmarkPaidAction } from "../review/actions";
 
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -13,6 +13,7 @@ export function PersonCard({ person }: { person: OwedPerson }) {
   const paid = person.charges.filter((c) => c.coveredCents >= c.cents);
   const [ticked, setTicked] = useState<string[]>([]);
   const [pick, setPick] = useState("");
+  const [paidNote, setPaidNote] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) =>
@@ -89,10 +90,20 @@ export function PersonCard({ person }: { person: OwedPerson }) {
               </li>
             ))}
           </ul>
-          {person.paybacks.length ? (
+          {person.paybacks.length || person.settled.length ? (
             <>
               <h3 className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wider text-muted">Paid Back</h3>
               <ul className="divide-y divide-dashed divide-line text-sm">
+                {[...person.settled].reverse().map((g) => (
+                  <li key={g.id} className="flex items-center gap-3 py-2">
+                    <span className="tnum min-w-0 flex-1 truncate text-ok">
+                      {short(g.on)} · Marked paid{g.note ? ` · ${g.note}` : ""} · {money(g.cents)}
+                    </span>
+                    <button type="button" disabled={busy} onClick={() => run(() => unmarkPaidAction(g.id))} className="text-xs font-semibold text-muted hover:text-foreground">
+                      Undo
+                    </button>
+                  </li>
+                ))}
                 {[...person.paybacks].reverse().map((b) => (
                   <li key={b.txnId} className="flex items-center gap-3 py-2">
                     <span className="tnum min-w-0 flex-1 truncate text-ok">
@@ -125,6 +136,16 @@ export function PersonCard({ person }: { person: OwedPerson }) {
           <button type="button" disabled={busy || !(pick || exact)} onClick={() => link(pick || exact!.txnId, ticked)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
             Link
           </button>
+          <span className="text-xs text-muted">or</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => markPaidAction(person.id, ticked, paidNote), () => { setTicked([]); setPaidNote(""); })}
+            className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold"
+          >
+            Mark paid
+          </button>
+          <input value={paidNote} onChange={(e) => setPaidNote(e.target.value)} maxLength={80} placeholder="Note (optional)" aria-label="Note" className="w-36 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
         </div>
       ) : null}
       {note ? <p className="border-t border-line px-5 py-2 text-xs text-warn">{note}</p> : null}

@@ -5,7 +5,8 @@
  * the day it's marked, in the month of the charge. The charge is split in two: the person's share
  * (source "owed") and the rest (source "owed-rest", kept in the charge's own category). A payment
  * back is a money-in transaction in the person's category. A payment tied to charges (OwedLink)
- * covers those; what isn't tied covers the oldest open charges.
+ * covers those; what isn't tied covers the oldest open charges. Charges can also be marked paid by
+ * hand (an OwedLink with no payment, for cash or money settled another way).
  */
 
 import { prisma } from "@/lib/prisma";
@@ -89,7 +90,7 @@ export interface OwedCharge {
   categoryName: string | null;
   /** What they owe for it. */
   cents: number;
-  /** How much their payments have covered. */
+  /** How much their payments (and marking it paid) have covered. */
   coveredCents: number;
   /** Payments tied to it. */
   paidBy: Array<{ txnId: string; postedOn: string }>;
@@ -104,6 +105,14 @@ export interface OwedPayback {
   linkedCents: number;
 }
 
+/** Charges marked paid by hand, together. */
+export interface OwedSettled {
+  id: string;
+  on: string;
+  note: string | null;
+  cents: number;
+}
+
 export interface OwedMatch {
   txnId: string;
   postedOn: string;
@@ -116,7 +125,10 @@ export interface OwedMatch {
 export interface OwedPerson extends Person {
   charges: OwedCharge[];
   paybacks: OwedPayback[];
+  /** Charges marked paid without a payment. */
+  settled: OwedSettled[];
   markedCents: number;
+  /** Payments back plus what was marked paid. */
   paidCents: number;
   /** Still owed; negative when they've paid ahead. */
   openCents: number;
@@ -169,10 +181,10 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
     where: { categoryId: { in: ids }, transaction: { pending: false, ...hidden } },
     select: { id: true, amount: true, categoryId: true, transaction: { select: { id: true, postedOn: true, merchant: true, category: { select: { name: true } } } } },
   })) as Array<{ id: string; amount: { toString(): string }; categoryId: string; transaction: { id: string; postedOn: Date; merchant: string; category: { name: string } | null } }>;
-  const links = (await prisma.owedLink.findMany({ select: { paybackId: true, chargeKey: true, amount: true, payback: { select: { postedOn: true } } } })) as Array<{
-    paybackId: string; chargeKey: string; amount: { toString(): string }; payback: { postedOn: Date };
+  const links = (await prisma.owedLink.findMany({ select: { paybackId: true, chargeKey: true, amount: true, settleId: true, note: true, createdAt: true }, orderBy: { createdAt: "asc" } })) as Array<{
+    paybackId: string | null; chargeKey: string; amount: { toString(): string }; settleId: string | null; note: string | null; createdAt: Date;
   }>;
-  const linkedIds = new Set(links.map((l) => l.paybackId));
+  const linkedIds = new Set(links.map((l) => l.paybackId).filter(Boolean) as string[]);
   const since = new Date(now.getTime() - 180 * DAY);
   const incoming = (await prisma.bankTransaction.findMany({
     where: { amount: { gt: 0 }, kind: "NORMAL", pending: false, postedOn: { gte: since }, ...hidden, OR: [{ categoryId: null }, { category: { managedForOthers: false } }, { categoryId: { in: ids } }] },
@@ -190,6 +202,20 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
     const charges: OwedCharge[] = rows.filter((r) => r.cents < 0).map((r) => ({ ...r, cents: -r.cents, coveredCents: 0, paidBy: [] }));
     const paybacks: OwedPayback[] = rows.filter((r) => r.cents > 0).map((r) => ({ txnId: r.txnId, postedOn: r.postedOn, merchant: r.merchant, cents: r.cents, linkedCents: 0 }));
     const byKey = new Map(charges.map((c) => [c.key, c]));
+    // Marked paid by hand comes first: those charges are closed.
+    const settledById = new Map<string, OwedSettled>();
+    for (const l of links) {
+      if (l.paybackId) continue;
+      const c = byKey.get(l.chargeKey);
+      if (!c) continue;
+      const cents = Math.min(toCents(l.amount), c.cents - c.coveredCents);
+      c.coveredCents += cents;
+      const id = l.settleId ?? l.chargeKey;
+      const g = settledById.get(id) ?? { id, on: iso(l.createdAt), note: l.note, cents: 0 };
+      g.cents += cents;
+      settledById.set(id, g);
+    }
+    const settled = [...settledById.values()];
     for (const b of paybacks)
       for (const l of links.filter((x) => x.paybackId === b.txnId)) {
         const c = byKey.get(l.chargeKey);
@@ -207,7 +233,7 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
       free -= add;
     }
     const markedCents = charges.reduce((t, c) => t + c.cents, 0);
-    const paidCents = paybacks.reduce((t, b) => t + b.cents, 0);
+    const paidCents = paybacks.reduce((t, b) => t + b.cents, 0) + settled.reduce((t, g) => t + g.cents, 0);
     const open = charges.filter((c) => c.coveredCents < c.cents).map((c) => ({ key: c.key, cents: c.cents - c.coveredCents }));
     const senders = new Set(paybacks.map((b) => b.merchant.toLowerCase()));
     const matches: OwedMatch[] = [];
@@ -227,7 +253,7 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
         else if (t.postedOn.getTime() >= now.getTime() - 60 * DAY) maybe.push(m);
       }
     if (!charges.length && !paybacks.length) continue;
-    out.push({ ...p, charges, paybacks, markedCents, paidCents, openCents: markedCents - paidCents, matches, maybe: maybe.slice(0, 8) });
+    out.push({ ...p, charges, paybacks, settled, markedCents, paidCents, openCents: markedCents - paidCents, matches, maybe: maybe.slice(0, 8) });
   }
   return out.sort((a, b) => b.openCents - a.openCents || a.name.localeCompare(b.name));
 }
@@ -255,6 +281,22 @@ export async function linkPayback(personId: string, txnId: string, chargeKeys: s
     left -= cents;
     if (!left) break;
   }
+}
+
+/** Marks some of a person's charges paid without a payment (cash, or settled another way): each is closed for what's still open on it. */
+export async function markPaid(personId: string, chargeKeys: string[], rawNote?: unknown): Promise<void> {
+  const person = (await owedSummary()).find((p) => p.id === personId);
+  if (!person) throw new NotFoundError("Person");
+  const note = typeof rawNote === "string" && rawNote.trim() ? rawNote.trim().slice(0, 80) : null;
+  const open = person.charges.filter((c) => chargeKeys.includes(c.key) && c.coveredCents < c.cents);
+  if (!open.length) throw new ValidationError({ charges: ["Tick the charges that are paid"] });
+  const settleId = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  await prisma.owedLink.createMany({ data: open.map((c) => ({ paybackId: null, chargeKey: c.key, amount: ((c.cents - c.coveredCents) / 100).toFixed(2), settleId, note })) });
+}
+
+/** Undo for Mark paid: reopens the charges marked paid together. */
+export async function unmarkPaid(settleId: string): Promise<void> {
+  await prisma.owedLink.deleteMany({ where: { paybackId: null, OR: [{ settleId }, { settleId: null, chargeKey: settleId }] } });
 }
 
 /** Unties a payment from charges and takes it out of the person's name. */

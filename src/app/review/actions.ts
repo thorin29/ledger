@@ -140,3 +140,29 @@ export async function unlinkPaybackAction(txnId: string): Promise<ReviewState> {
     return failure(error);
   }
 }
+
+/** Marks ticked charges paid without a payment (cash, or settled another way). */
+export async function markPaidAction(personId: string, chargeKeys: string[], note: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { markPaid } = await import("@/server/owed");
+    await markPaid(String(personId), chargeKeys.map(String), String(note ?? ""));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Undo for Mark paid. */
+export async function unmarkPaidAction(settleId: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { unmarkPaid } = await import("@/server/owed");
+    await unmarkPaid(String(settleId));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
