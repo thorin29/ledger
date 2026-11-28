@@ -3,6 +3,12 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.118.1]
+
+### Changed
+- **Owed to You hides what's paid:** people who owe nothing collapse into one "Paid up" line, and
+  each person's paid charges and payments back are hidden. "Show paid" at the top shows everything.
+
 ## [0.118.0]
 
 ### Added

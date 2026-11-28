@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import type { OwedPerson } from "@/server/owed";
 import { approvePaybackAction, dismissPaybackAction, markPaidAction, unlinkPaybackAction, unmarkPaidAction } from "../review/actions";
 
@@ -8,7 +9,7 @@ const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 1
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** One person on Owed to You: open charges to tick, payments that match, and what's paid. */
-export function PersonCard({ person }: { person: OwedPerson }) {
+export function PersonCard({ person, showPaid = true }: { person: OwedPerson; showPaid?: boolean }) {
   const open = person.charges.filter((c) => c.coveredCents < c.cents);
   const paid = person.charges.filter((c) => c.coveredCents >= c.cents);
   const [ticked, setTicked] = useState<string[]>([]);
@@ -57,7 +58,7 @@ export function PersonCard({ person }: { person: OwedPerson }) {
                 </label>
               </li>
             ))}
-            {paid.slice(-6).reverse().map((c) => (
+            {(showPaid ? paid.slice(-6) : []).reverse().map((c) => (
               <li key={c.key} className="tnum flex justify-between gap-3 py-2 text-muted line-through">
                 <span className="truncate">
                   {short(c.postedOn)} · {c.merchant}
@@ -66,6 +67,11 @@ export function PersonCard({ person }: { person: OwedPerson }) {
               </li>
             ))}
           </ul>
+          {!showPaid && paid.length ? (
+            <Link href="/owed?paid=1" className="block pt-1.5 text-xs font-semibold text-accent-text hover:underline">
+              {paid.length} paid charge{paid.length === 1 ? "" : "s"} hidden
+            </Link>
+          ) : null}
         </div>
         <div className="border-line bg-neutral-soft/30 px-5 py-3 md:border-l">
           <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted">Payments That Match</h3>
@@ -90,7 +96,12 @@ export function PersonCard({ person }: { person: OwedPerson }) {
               </li>
             ))}
           </ul>
-          {person.paybacks.length || person.settled.length ? (
+          {!showPaid && person.paybacks.length + person.settled.length ? (
+            <Link href="/owed?paid=1" className="block pt-1.5 text-xs font-semibold text-accent-text hover:underline">
+              {person.paybacks.length + person.settled.length} payment{person.paybacks.length + person.settled.length === 1 ? "" : "s"} back hidden
+            </Link>
+          ) : null}
+          {showPaid && (person.paybacks.length || person.settled.length) ? (
             <>
               <h3 className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wider text-muted">Paid Back</h3>
               <ul className="divide-y divide-dashed divide-line text-sm">
