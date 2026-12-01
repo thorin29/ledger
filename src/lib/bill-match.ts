@@ -120,6 +120,8 @@ export function suggestMatches(
   dismissed: Set<string>,
 ): Suggestion[] {
   const txns = withSameDayTotals(plainTxns);
+  // Bills whose merchant is known: only that merchant (or one named like the bill) can pay them.
+  const hasMerchant = new Set([...rules.values()].flatMap((ids) => [...ids]));
   const options: Array<Suggestion & { score: number; gap: number; ids: string[] }> = [];
   for (const bill of bills) {
     if (bill.budgetedCents <= 0) continue;
@@ -148,6 +150,7 @@ export function suggestMatches(
       let reason: Suggestion["reason"] | null = null;
       if (known) [score, reason] = [100, "confirmed before"];
       else if (named) [score, reason] = [70, "name"];
+      else if (hasMerchant.has(bill.lineItemId)) reason = null; // another merchant, however close the amount
       else if (sameCategory(bill.category, t.category)) [score, reason] = [50, "category"];
       else if (exact && bill.budgetedCents >= 1_500) [score, reason] = [40, "exact amount"];
       if (!reason) continue;

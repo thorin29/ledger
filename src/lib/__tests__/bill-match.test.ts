@@ -55,6 +55,15 @@ describe("suggestMatches", () => {
     expect(s.every((x) => !x.partIds)).toBe(true);
   });
 
+  it("never offers another merchant for a bill whose merchant is known, even at the exact amount", () => {
+    const rules = new Map([["k-gym", new Set(["gym"])]]);
+    const gym = bill({ lineItemId: "gym", name: "Lift Club", dueDay: 1, month: 12, budgetedCents: 6_300, category: "Fitness" });
+    const s = suggestMatches([gym], [txn({ id: "groc", postedOn: "2026-11-30", amountCents: -6_278, merchant: "Corner Grocer", description: "CORNER GROCER 12", merchantKey: "k-groc", category: "Fitness" })], rules, new Set());
+    expect(s).toEqual([]);
+    const ok = suggestMatches([gym], [txn({ id: "g", postedOn: "2026-11-30", amountCents: -6_269, merchant: "Lift Club Downtown", merchantKey: "k-gym" })], rules, new Set());
+    expect(ok[0]).toMatchObject({ txnId: "g", reason: "confirmed before" });
+  });
+
   it("prefers one charge that fits over a total", () => {
     const s = suggestMatches(
       [bill()],

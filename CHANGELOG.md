@@ -3,6 +3,14 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.119.1]
+
+### Fixed
+- **A bill with a known merchant is only matched to that merchant.** Once a bill has been tied to a
+  merchant, a charge from somewhere else is never offered for it, even at the same amount (a grocery
+  charge within 50 cents of a gym bill, say). A merchant named like the bill still counts. Bills
+  with no known merchant yet still match on name, category or an exact amount.
+
 ## [0.119.0]
 
 ### Added
