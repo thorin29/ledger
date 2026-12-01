@@ -12,7 +12,7 @@
 
 import { keepUntilChanged, localDay } from "@/lib/data-version";
 import { prisma } from "@/lib/prisma";
-import { toCents } from "@/lib/money";
+import { formatCents, toCents } from "@/lib/money";
 import { merchantKey } from "@/lib/field-crypto";
 import { coveredByRecorded, findRepeats, suggestMatches, tokens, type MatchBill, type MatchTxn } from "@/lib/bill-match";
 import { SPENDING_TYPES, displayAccountName, type AccountType } from "@/lib/account-type";
@@ -43,6 +43,8 @@ export interface LooksPaid {
   reason: string;
   /** The merchant was tied to this bill before. */
   known: boolean;
+  /** Same-day charges added together: the others besides txnId. */
+  partIds?: string[];
   /** Unpaid months of this bill, oldest first; the payment can be recorded to any of them. */
   openMonths: Array<{ year: number; month: number }>;
 }
@@ -83,8 +85,21 @@ function localYearMonth(now = new Date()) {
   return { year: Number(parts.find((p) => p.type === "year")?.value), month: Number(parts.find((p) => p.type === "month")?.value) };
 }
 
+/** Charges that are part of a bill payment made of several charges (not the linked one). */
+export async function billPartIds(): Promise<Set<string>> {
+  const rows = (await prisma.actualEntry.findMany({ where: { partIds: { isEmpty: false } }, select: { partIds: true } })) as Array<{ partIds: string[] }>;
+  return new Set(rows.flatMap((r) => r.partIds));
+}
+
+/** Category names by merchant, from the category rules: a transfer or a charge not sorted yet still says what it's for. */
+export async function ruleCategoryNames(): Promise<Map<string, string>> {
+  const rows = (await prisma.categoryRule.findMany({ select: { merchantKey: true, category: { select: { name: true } } } })) as Array<{ merchantKey: string; category: { name: string } | null }>;
+  return new Map(rows.filter((r) => r.category).map((r) => [r.merchantKey, r.category!.name]));
+}
+
 async function recentTransactions(days: number): Promise<TxnRow[]> {
-  return (await prisma.bankTransaction.findMany({
+  const parts = await billPartIds();
+  return ((await prisma.bankTransaction.findMany({
     where: {
       postedOn: { gte: new Date(Date.now() - days * DAY) },
       pending: false,
@@ -93,7 +108,7 @@ async function recentTransactions(days: number): Promise<TxnRow[]> {
       account: { hidden: false },
     },
     select: { id: true, postedOn: true, amount: true, merchant: true, description: true, account: { select: { name: true, nickname: true, type: true, hidden: true, linkedAccountId: true } }, category: { select: { name: true, managedForOthers: true } } },
-  })) as TxnRow[];
+  })) as TxnRow[]).filter((t) => !parts.has(t.id));
 }
 
 /** Unpaid bills and expected income for this month, plus anything carried. */
@@ -105,6 +120,7 @@ async function openBills(): Promise<Array<MonthEntry>> {
 }
 
 async function buildReview(): Promise<Review> {
+  const ruleCategory = await ruleCategoryNames();
   const [bills, txns, rules, dismissals, lineItems] = await Promise.all([
     openBills(),
     recentTransactions(120),
@@ -126,7 +142,7 @@ async function buildReview(): Promise<Review> {
   const matchable: MatchTxn[] = keyed
     .filter((k) => SPENDING_TYPES.includes(k.row.account.type) || (k.cents > 0 && k.row.account.type === "SAVINGS"))
     .filter((k) => Date.now() - k.row.postedOn.getTime() < 75 * DAY)
-    .map((k) => ({ id: k.row.id, postedOn: iso(k.row.postedOn), amountCents: k.cents, merchant: k.row.merchant, description: k.row.description, merchantKey: k.key, category: k.row.category?.name ?? null }));
+    .map((k) => ({ id: k.row.id, postedOn: iso(k.row.postedOn), amountCents: k.cents, merchant: k.row.merchant, description: k.row.description, merchantKey: k.key, category: k.row.category?.name ?? ruleCategory.get(k.key) ?? null }));
 
   const matchBills: MatchBill[] = bills.map((b) => ({
     lineItemId: b.lineItemId, year: b.year, month: b.month, name: b.name, kind: b.kind, dueDay: b.dueDay, budgetedCents: b.budgetedCents,
@@ -152,10 +168,14 @@ async function buildReview(): Promise<Review> {
     const t = byId.get(s.txnId)!;
     return {
       lineItemId: s.lineItemId, year: s.year, month: s.month, billName: b.name, kind: b.kind, budgetedCents: b.budgetedCents, dueDay: b.dueDay,
-      txnId: s.txnId, amountCents: Math.abs(t.cents), postedOn: iso(t.row.postedOn), merchant: t.row.merchant, description: t.row.description,
+      txnId: s.txnId, amountCents: s.amountCents, postedOn: iso(t.row.postedOn), merchant: t.row.merchant,
+      description: s.partIds?.length
+        ? `${s.partIds.length + 1} charges: ${[s.txnId, ...s.partIds].map((id) => formatCents(Math.abs(byId.get(id)?.cents ?? 0))).join(" + ")}`
+        : t.row.description,
       account: t.row.account.nickname || displayAccountName(t.row.account.name), confidence: s.confidence, known: s.reason === "confirmed before",
       reason: s.reason === "confirmed before" ? "Same place as before" : s.reason === "name" ? "Name matches" : s.reason === "category" ? "Same category" : "Exact amount",
       openMonths: (openMonths.get(s.lineItemId) ?? []).sort((x, y) => x.year * 12 + x.month - (y.year * 12 + y.month)),
+      ...(s.partIds?.length ? { partIds: s.partIds } : {}),
     };
   });
 
@@ -205,19 +225,21 @@ export async function confirmMatch(input: {
   } | null;
   if (!txn) throw new NotFoundError("Transaction");
   if (txn.actual) throw new ValidationError({ txnId: ["That transaction is already recorded as a payment"] });
+  // A total of same-day charges brings its other charges along.
+  const parts = (await getReview()).looksPaid.find((l) => l.txnId === txn.id && l.lineItemId === input.lineItemId)?.partIds;
   await recordActual(input.lineItemId, input.year, input.month, input.amountCents, undefined, input.paidOn, input.userId);
-  await linkActual(input.lineItemId, input.year, input.month, txn.id, txn.merchant);
+  await linkActual(input.lineItemId, input.year, input.month, txn.id, txn.merchant, parts);
 }
 
 /** Links an already-recorded payment to its transaction and remembers the merchant for the bill. */
-export async function linkActual(lineItemId: string, year: number, month: number, txnId: string, merchant?: string): Promise<void> {
+export async function linkActual(lineItemId: string, year: number, month: number, txnId: string, merchant?: string, partIds?: string[]): Promise<void> {
   const name = merchant ?? ((await prisma.bankTransaction.findUnique({ where: { id: txnId }, select: { merchant: true } })) as { merchant: string } | null)?.merchant;
   if (!name) throw new NotFoundError("Transaction");
   await prisma.actualEntry.updateMany({ where: { bankTransactionId: txnId }, data: { bankTransactionId: null } });
-  await prisma.actualEntry.update({ where: { lineItemId_year_month: { lineItemId, year, month } }, data: { bankTransactionId: txnId } });
+  await prisma.actualEntry.update({ where: { lineItemId_year_month: { lineItemId, year, month } }, data: { bankTransactionId: txnId, partIds: partIds ?? [] } });
   const key = merchantKey(name);
   await prisma.billRule.upsert({ where: { lineItemId_merchantKey: { lineItemId, merchantKey: key } }, create: { lineItemId, merchantKey: key }, update: {} });
-  await applyCategories([txnId]);
+  await applyCategories([txnId, ...(partIds ?? [])]);
 }
 
 /**

@@ -10,6 +10,9 @@
  * most one bill; the strongest pairs are chosen first. When a bill has an
  * unpaid earlier month, a charge pays the oldest month first: a bill paid
  * late usually is the late month's payment.
+ *
+ * A bill paid as several charges on the same day from the same place (one transfer split in
+ * three, say) counts as one payment: their total is matched like a single charge.
  */
 
 export interface MatchBill {
@@ -37,6 +40,8 @@ export interface MatchTxn {
   merchantKey: string;
   /** The charge's category name. */
   category?: string | null;
+  /** For charges added together (same day, same place): the other charges in the total. */
+  partIds?: string[];
 }
 
 export interface Suggestion {
@@ -46,6 +51,35 @@ export interface Suggestion {
   txnId: string;
   confidence: "high" | "medium";
   reason: "confirmed before" | "name" | "category" | "exact amount";
+  /** The payment's amount, positive: the charge's, or the charges' total. */
+  amountCents: number;
+  /** When it's several charges added together, the others (txnId is the largest). */
+  partIds?: string[];
+}
+
+/**
+ * Same-day charges from the same place, added together as one more candidate each: a bill paid
+ * as $20 + $10 + $5 can match a $35 bill. The total's id is its largest charge.
+ */
+export function withSameDayTotals(txns: MatchTxn[]): MatchTxn[] {
+  const groups = new Map<string, MatchTxn[]>();
+  for (const t of txns) {
+    if (t.partIds?.length || !t.merchantKey) continue;
+    const k = `${t.postedOn}:${t.merchantKey}:${t.amountCents < 0 ? "out" : "in"}`;
+    groups.set(k, [...(groups.get(k) ?? []), t]);
+  }
+  const totals: MatchTxn[] = [];
+  for (const g of groups.values()) {
+    if (g.length < 2 || g.length > 6) continue;
+    const sorted = [...g].sort((a, b) => Math.abs(b.amountCents) - Math.abs(a.amountCents) || a.id.localeCompare(b.id));
+    totals.push({
+      ...sorted[0],
+      amountCents: g.reduce((t, x) => t + x.amountCents, 0),
+      category: sorted.find((x) => x.category)?.category ?? null,
+      partIds: sorted.slice(1).map((x) => x.id),
+    });
+  }
+  return [...txns, ...totals];
 }
 
 const STOP = new Set(["the", "and", "for", "bill", "payment", "pymt", "pmt", "autopay", "online", "monthly", "inc", "llc", "co", "corp"]);
@@ -81,11 +115,12 @@ function sameCategory(a: string | null | undefined, b: string | null | undefined
 
 export function suggestMatches(
   bills: MatchBill[],
-  txns: MatchTxn[],
+  plainTxns: MatchTxn[],
   rules: Map<string, Set<string>>,
   dismissed: Set<string>,
 ): Suggestion[] {
-  const options: Array<Suggestion & { score: number; gap: number }> = [];
+  const txns = withSameDayTotals(plainTxns);
+  const options: Array<Suggestion & { score: number; gap: number; ids: string[] }> = [];
   for (const bill of bills) {
     if (bill.budgetedCents <= 0) continue;
     const due = day(dueIso(bill));
@@ -97,6 +132,7 @@ export function suggestMatches(
     for (const t of txns) {
       if (income ? t.amountCents <= 0 : t.amountCents >= 0) continue;
       if (dismissed.has(`${bill.lineItemId}:${t.id}`)) continue;
+      if (t.partIds?.some((id) => dismissed.has(`${bill.lineItemId}:${id}`))) continue;
       const gap = day(t.postedOn) - due;
       if (gap < -before || gap > after) continue;
       const amount = Math.abs(t.amountCents);
@@ -117,6 +153,7 @@ export function suggestMatches(
       if (!reason) continue;
       if (exact) score += 10;
       score -= Math.min(Math.abs(gap), 12);
+      if (t.partIds?.length) score -= 1; // one charge that fits beats a total that fits as well
       options.push({
         lineItemId: bill.lineItemId,
         year: bill.year,
@@ -124,28 +161,32 @@ export function suggestMatches(
         txnId: t.id,
         confidence: score >= 55 ? "high" : "medium",
         reason,
+        amountCents: amount,
+        ...(t.partIds?.length ? { partIds: t.partIds } : {}),
         score,
         gap: Math.abs(gap),
+        ids: [t.id, ...(t.partIds ?? [])],
       });
     }
   }
   // The same charge and bill in two months: keep the oldest month only.
   const oldest = new Map<string, number>();
   for (const o of options) {
-    const k = `${o.txnId}:${o.lineItemId}`;
+    const k = `${o.ids.join("+")}:${o.lineItemId}`;
     oldest.set(k, Math.min(oldest.get(k) ?? Infinity, o.year * 12 + o.month));
   }
-  const kept = options.filter((o) => o.year * 12 + o.month === oldest.get(`${o.txnId}:${o.lineItemId}`));
+  const kept = options.filter((o) => o.year * 12 + o.month === oldest.get(`${o.ids.join("+")}:${o.lineItemId}`));
   kept.sort((a, b) => b.score - a.score || a.gap - b.gap || a.txnId.localeCompare(b.txnId));
   const usedBills = new Set<string>();
   const usedTxns = new Set<string>();
   const out: Suggestion[] = [];
   for (const o of kept) {
     const billKey = `${o.lineItemId}:${o.year}:${o.month}`;
-    if (usedBills.has(billKey) || usedTxns.has(o.txnId)) continue;
+    if (usedBills.has(billKey) || o.ids.some((id) => usedTxns.has(id))) continue;
     usedBills.add(billKey);
-    usedTxns.add(o.txnId);
-    out.push({ lineItemId: o.lineItemId, year: o.year, month: o.month, txnId: o.txnId, confidence: o.confidence, reason: o.reason });
+    for (const id of o.ids) usedTxns.add(id);
+    const { score: _s, gap: _g, ids: _i, ...suggestion } = o;
+    out.push(suggestion);
   }
   return out;
 }

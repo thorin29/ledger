@@ -24,7 +24,7 @@ import { knownMatch, learnedDueDay, pairRecorded, shouldMoveDueDay } from "@/lib
 import { paydayNumbersFromNames } from "@/lib/pay-detect";
 import type { MatchTxn } from "@/lib/bill-match";
 import { recordActual, clearActual } from "./month";
-import { dismissMatch, getReview, linkActual } from "./review";
+import { billPartIds, dismissMatch, getReview, linkActual, ruleCategoryNames } from "./review";
 import { applyCategories } from "./categorize";
 import { NotFoundError } from "./errors";
 
@@ -52,7 +52,9 @@ export async function linkRecordedPayments(): Promise<number> {
     select: { id: true, postedOn: true, amount: true, merchant: true, description: true, account: { select: { type: true } } },
   })) as Array<{ id: string; postedOn: Date; amount: { toString(): string }; merchant: string; description: string; account: { type: AccountType } }>;
   const merchantOf = new Map(txns.map((t) => [t.id, t.merchant]));
+  const parts = await billPartIds();
   const usable: MatchTxn[] = txns
+    .filter((t) => !parts.has(t.id))
     .map((t) => ({ t, cents: toCents(t.amount) }))
     .filter(({ t, cents }) => SPENDING_TYPES.includes(t.account.type) || (cents > 0 && t.account.type === "SAVINGS"))
     .map(({ t, cents }) => ({ id: t.id, postedOn: iso(t.postedOn), amountCents: cents, merchant: t.merchant, description: t.description, merchantKey: merchantKey(t.merchant) }));
@@ -115,7 +117,7 @@ export async function recordExactMatches(): Promise<number> {
     if (!items.get(s.lineItemId)?.autoRecord) continue;
     await recordActual(s.lineItemId, s.year, s.month, s.amountCents, undefined, new Date(`${s.postedOn}T00:00:00Z`));
     await prisma.actualEntry.update({ where: { lineItemId_year_month: { lineItemId: s.lineItemId, year: s.year, month: s.month } }, data: { source: "auto" } });
-    await linkActual(s.lineItemId, s.year, s.month, s.txnId, s.merchant);
+    await linkActual(s.lineItemId, s.year, s.month, s.txnId, s.merchant, s.partIds);
     recorded += 1;
   }
   return recorded;
@@ -173,12 +175,13 @@ export async function recordPastMonths(monthsBack = 12): Promise<number> {
   for (const r of rules) ruleMap.set(r.merchantKey, new Set([...(ruleMap.get(r.merchantKey) ?? []), r.lineItemId]));
   const dismissed = new Set(dismissals.map((d) => d.key));
   const skip = new Set(cardItems.map((i) => i.id));
-  const used = new Set<string>();
+  const used = await billPartIds();
+  const ruleCategory = await ruleCategoryNames();
   const txns: MatchTxn[] = rows
     .filter((t) => !t.category?.managedForOthers)
     .map((t) => ({ t, cents: toCents(t.amount) }))
     .filter(({ t, cents }) => SPENDING_TYPES.includes(t.account.type) || (cents > 0 && t.account.type === "SAVINGS"))
-    .map(({ t, cents }) => ({ id: t.id, postedOn: iso(t.postedOn), amountCents: cents, merchant: t.merchant, description: t.description, merchantKey: merchantKey(t.merchant), category: t.category?.name ?? null }));
+    .map(({ t, cents }) => ({ id: t.id, postedOn: iso(t.postedOn), amountCents: cents, merchant: t.merchant, description: t.description, merchantKey: merchantKey(t.merchant), category: t.category?.name ?? ruleCategory.get(merchantKey(t.merchant)) ?? null }));
   let recorded = 0;
   for (let n = first; n <= lastN; n++) {
     const [y, m] = [Math.floor(n / 12), (n % 12) + 1];
@@ -192,12 +195,13 @@ export async function recordPastMonths(monthsBack = 12): Promise<number> {
     for (const s of suggestMatches(bills, free, ruleMap, dismissed)) {
       const t = free.find((x) => x.id === s.txnId)!;
       const bill = bills.find((b) => b.lineItemId === s.lineItemId)!;
-      const exact = Math.abs(Math.abs(t.amountCents) - bill.budgetedCents) <= 50;
+      const exact = Math.abs(s.amountCents - bill.budgetedCents) <= 50;
       if (s.reason === "category" && !exact) continue;
-      await recordActual(s.lineItemId, s.year, s.month, Math.abs(t.amountCents), undefined, new Date(`${t.postedOn}T00:00:00Z`));
+      await recordActual(s.lineItemId, s.year, s.month, s.amountCents, undefined, new Date(`${t.postedOn}T00:00:00Z`));
       await prisma.actualEntry.update({ where: { lineItemId_year_month: { lineItemId: s.lineItemId, year: s.year, month: s.month } }, data: { source: "auto" } });
-      await linkActual(s.lineItemId, s.year, s.month, t.id, t.merchant);
+      await linkActual(s.lineItemId, s.year, s.month, t.id, t.merchant, s.partIds);
       used.add(t.id);
+      for (const id of s.partIds ?? []) used.add(id);
       recorded += 1;
     }
   }

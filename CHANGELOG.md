@@ -3,6 +3,16 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.119.0]
+
+### Added
+- **A bill paid as several charges counts as one payment.** Same-day charges from the same place
+  are added together and matched to a bill like one charge (a $35 bill paid as $20 + $10 + $5).
+  Review shows it as "3 charges: $20.00 + $10.00 + $5.00"; once confirmed, the place is remembered
+  and later months record on their own. The extra charges are tied to the payment and never
+  offered again. Transfers to an account of your own still count. Database change (migration 0032).
+- Bill matching uses a merchant's category rule when the charge itself has no category (a transfer).
+
 ## [0.118.1]
 
 ### Changed

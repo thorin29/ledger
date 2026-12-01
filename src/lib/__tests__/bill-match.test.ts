@@ -25,8 +25,45 @@ const txn = (over: Partial<MatchTxn> = {}): MatchTxn => ({
 describe("suggestMatches", () => {
   it("matches on a shared word, amount in range, date near the due day", () => {
     expect(suggestMatches([bill()], [txn()], new Map(), new Set())).toEqual([
-      { lineItemId: "electric", year: 2026, month: 11, txnId: "t1", confidence: "high", reason: "name" },
+      { lineItemId: "electric", year: 2026, month: 11, txnId: "t1", confidence: "high", reason: "name", amountCents: 16_892 },
     ]);
+  });
+
+  it("adds up same-day charges from the same place to pay one bill", () => {
+    const savings = bill({ lineItemId: "savings", name: "Stash", dueDay: 23, budgetedCents: 3_500, category: "Coins" });
+    const parts = [
+      txn({ id: "a", postedOn: "2026-11-16", amountCents: -2_000, merchant: "Coin Vault", description: "COIN VAULT ACH", merchantKey: "k-coin" }),
+      txn({ id: "b", postedOn: "2026-11-16", amountCents: -1_000, merchant: "Coin Vault", description: "COIN VAULT ACH", merchantKey: "k-coin" }),
+      txn({ id: "c", postedOn: "2026-11-16", amountCents: -500, merchant: "Coin Vault", description: "COIN VAULT ACH", merchantKey: "k-coin", category: "Coins" }),
+    ];
+    const s = suggestMatches([savings], parts, new Map(), new Set());
+    expect(s).toEqual([{ lineItemId: "savings", year: 2026, month: 11, txnId: "a", confidence: "medium", reason: "category", amountCents: 3_500, partIds: ["b", "c"] }]);
+  });
+
+  it("doesn't add up charges from different days or places", () => {
+    const savings = bill({ lineItemId: "savings", name: "Stash", dueDay: 23, budgetedCents: 3_500, category: "Coins" });
+    const s = suggestMatches(
+      [savings],
+      [
+        txn({ id: "a", postedOn: "2026-11-16", amountCents: -2_000, merchantKey: "k-coin", category: "Coins" }),
+        txn({ id: "b", postedOn: "2026-11-17", amountCents: -1_500, merchantKey: "k-coin", category: "Coins" }),
+        txn({ id: "c", postedOn: "2026-11-16", amountCents: -1_500, merchantKey: "k-other", category: "Coins" }),
+      ],
+      new Map(),
+      new Set(),
+    );
+    expect(s.every((x) => !x.partIds)).toBe(true);
+  });
+
+  it("prefers one charge that fits over a total", () => {
+    const s = suggestMatches(
+      [bill()],
+      [txn({ id: "one" }), txn({ id: "two", amountCents: -100 })],
+      new Map(),
+      new Set(),
+    );
+    expect(s[0]).toMatchObject({ txnId: "one" });
+    expect(s[0].partIds).toBeUndefined();
   });
 
   it("uses a merchant confirmed before, even with no shared word", () => {

@@ -312,6 +312,8 @@ model ActualEntry {
   /// The bank transaction the person confirmed as this payment.
   bankTransactionId String?          @unique
   bankTransaction   BankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: SetNull)
+  /// When the payment was several same-day charges added together: the others (bankTransactionId is the largest).
+  partIds           String[]         @default([])
 
   // Who entered it. Null for imports and for entries made before sign-in.
   recordedById String?
