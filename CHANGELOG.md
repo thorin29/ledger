@@ -3,6 +3,20 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.120.0]
+
+### Added
+- **See what paid each bill.** On the Tracker, a paid bill shows the charge it's tied to (merchant,
+  account, date and amount; each amount when several charges were added together), or "Entered by
+  hand". In Transactions, a charge tied to a bill is tagged "Paid: <bill> · <month>".
+- Changes files: `removePayment` deletes recorded payments that never happened.
+
+### Fixed
+- **Earlier months are never filled from an amount alone.** When a bill was added, months back were
+  filled from any charge within 50 cents of it, so a new $16 bill could pick up a year of unrelated
+  $16 store charges and learn those stores. Earlier months now need the bill's merchant, its name,
+  or its category at the exact amount.
+
 ## [0.119.1]
 
 ### Fixed

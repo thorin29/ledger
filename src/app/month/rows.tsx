@@ -212,6 +212,15 @@ export function EntryRow({ row }: { row: RowEntry }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{row.name}</p>
           {meta ? <p className="mt-0.5 truncate text-xs text-muted">{meta}</p> : null}
+          {paid && row.tied !== undefined ? (
+            <p className="mt-1 max-w-full truncate">
+              <span className={`tnum rounded-md bg-neutral-soft px-2 py-0.5 text-xs ${row.tied ? "text-foreground" : "text-muted"}`}>
+                {row.tied
+                  ? `${row.tied.merchant} · ${row.tied.account} · ${shortDate(row.tied.postedOn)} · ${row.tied.cents.map((c) => formatCents(c)).join(" + ")}`
+                  : "Entered by hand"}
+              </span>
+            </p>
+          ) : null}
           {!paid && row.suggestion ? (
             <button
               type="button"

@@ -37,6 +37,8 @@ export interface RowEntry {
   paidOn: string | null;
   autoPaid?: boolean;
   bankLinked?: boolean;
+  /** The charge(s) the payment is tied to; null when entered by hand. */
+  tied?: MonthEntry["tied"];
   status: RowStatus;
   /** A card payment set from the statement: not adjusted by hand. */
   fromStatement?: boolean;
@@ -125,6 +127,7 @@ export function toRow(entry: MonthEntry, today: string): RowEntry {
     paidOn: entry.paidOn,
     autoPaid: entry.autoPaid ?? false,
     bankLinked: entry.bankLinked ?? false,
+    ...(entry.tied !== undefined ? { tied: entry.tied } : {}),
     status,
     fromStatement: entry.fromStatement ?? false,
     paysCardId: entry.paysCardId ?? null,

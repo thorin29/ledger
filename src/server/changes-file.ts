@@ -120,6 +120,8 @@ const Op = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("markTransfer"), transactionIds: ids }),
   z.object({ op: z.literal("unlinkPayment"), actualIds: ids }),
+  /** Deletes recorded payments that never happened (the month goes back to unpaid). */
+  z.object({ op: z.literal("removePayment"), actualIds: ids }),
   /** Puts a bank charge on one month of a bill (taken off any other month it was on). */
   z.object({
     op: z.literal("setPayment"),
@@ -457,6 +459,9 @@ export async function previewChanges(
       case "unlinkPayment":
         text = `Unpair ${count(op.actualIds.length, "recorded payment")} from the wrong bank charge`;
         break;
+      case "removePayment":
+        text = `Remove ${count(op.actualIds.length, "recorded payment")} that never happened`;
+        break;
       case "setPayment": {
         const t = (await prisma.bankTransaction.findUnique({ where: { id: op.transactionId }, select: { postedOn: true, amount: true } })) as { postedOn: Date; amount: { toString(): string } } | null;
         need(t, "Bank charge");
@@ -785,6 +790,9 @@ export async function applyChanges(
               where: { id: { in: part } },
               data: { bankTransactionId: null },
             });
+          break;
+        case "removePayment":
+          for (const part of chunks(op.actualIds)) await prisma.actualEntry.deleteMany({ where: { id: { in: part } } });
           break;
         case "setPayment": {
           const t = (await prisma.bankTransaction.findUnique({ where: { id: op.transactionId }, select: { postedOn: true, amount: true } })) as { postedOn: Date; amount: { toString(): string } };

@@ -190,6 +190,8 @@ export interface BankTransactionView {
   splits: Array<{ id: string; categoryId: string | null; categoryName: string | null; amountCents: number; note: string | null }>;
   /** Who owes you part or all of this charge (src/server/owed.ts). */
   owed: { personId: string; personName: string; cents: number } | null;
+  /** The bill (and month) this charge paid, when it's tied to a recorded payment. */
+  paidBill?: { name: string; year: number; month: number } | null;
 }
 
 export async function listBankTransactions({
@@ -231,7 +233,7 @@ export async function listBankTransactions({
       splits: { select: { id: true, categoryId: true, amount: true, note: true, source: true, category: { select: { name: true } } } },
     },
   });
-  return (rows as Array<{
+  const shown = (rows as Array<{
     id: string;
     postedOn: Date;
     merchant: string;
@@ -246,8 +248,18 @@ export async function listBankTransactions({
     splits: Array<{ id: string; categoryId: string | null; amount: { toString(): string }; note: string | null; source: string; category: { name: string } | null }>;
   }>)
     .filter((r) => !text || r.merchant.toLowerCase().includes(text) || r.description.toLowerCase().includes(text))
-    .slice(0, limit)
-    .map((r) => ({
+    .slice(0, limit);
+  // Which bill each charge paid: tied directly, or one of several charges added together.
+  const ids = shown.map((r) => r.id);
+  const paidRows = ids.length
+    ? ((await prisma.actualEntry.findMany({
+        where: { OR: [{ bankTransactionId: { in: ids } }, { partIds: { hasSome: ids } }] },
+        select: { year: true, month: true, bankTransactionId: true, partIds: true, lineItem: { select: { name: true } } },
+      })) as Array<{ year: number; month: number; bankTransactionId: string | null; partIds: string[]; lineItem: { name: string } }>)
+    : [];
+  const paidBill = new Map<string, { name: string; year: number; month: number }>();
+  for (const a of paidRows) for (const id of [a.bankTransactionId, ...a.partIds]) if (id) paidBill.set(id, { name: a.lineItem.name, year: a.year, month: a.month });
+  return shown.map((r) => ({
     id: r.id,
     postedOn: r.postedOn,
     accountName: feedLabel(r.account),
@@ -269,5 +281,6 @@ export async function listBankTransactions({
       const o = r.splits.find((x) => x.source === "owed");
       return o && o.categoryId ? { personId: o.categoryId, personName: o.category?.name ?? "", cents: -toCents(o.amount) } : null;
     })(),
+    paidBill: paidBill.get(r.id) ?? null,
   }));
 }

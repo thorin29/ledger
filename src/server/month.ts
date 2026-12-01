@@ -20,6 +20,7 @@ import { periodBounds, periodIndex } from "@/lib/pay-periods";
 import { accountLabels } from "./bank/ledger";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { prisma } from "@/lib/prisma";
+import { displayAccountName } from "@/lib/account-type";
 import { toCents, toDecimalString, type Cents } from "@/lib/money";
 import { ChangedElsewhereError, ValidationError } from "./errors";
 import { sameNameTags } from "@/lib/same-names";
@@ -71,6 +72,8 @@ export interface MonthEntry {
   autoPaid?: boolean;
   /** The payment is tied to a bank charge. */
   bankLinked?: boolean;
+  /** The charge(s) a recorded payment is tied to; null when it was entered by hand. Unset when unpaid. */
+  tied?: { merchant: string; account: string; postedOn: string; cents: number[] } | null;
   /** Unpaid, but its payment is already in the bank feed (pending, or waiting to be matched). */
   pendingCharge?: { txnId: string; cents: number; postedOn: string; pending: boolean };
   /** A card-payment line set from the card's statement (tracker-month.ts). */
@@ -213,7 +216,37 @@ interface ActualRow {
   paidOn: Date | null;
   source?: string;
   bankTransactionId?: string | null;
+  partIds?: string[];
   note?: string | null;
+}
+
+/** For the month's recorded payments: the charge(s) each is tied to, or null when entered by hand. */
+async function tiedCharges(actuals: ActualRow[]): Promise<Map<string, MonthEntry["tied"]>> {
+  const ids = actuals.flatMap((a) => (a.bankTransactionId ? [a.bankTransactionId, ...(a.partIds ?? [])] : []));
+  const txns = ids.length
+    ? ((await prisma.bankTransaction.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, merchant: true, postedOn: true, amount: true, account: { select: { name: true, nickname: true } } },
+      })) as Array<{ id: string; merchant: string; postedOn: Date; amount: { toString(): string }; account: { name: string; nickname: string | null } }>)
+    : [];
+  const byId = new Map(txns.map((t) => [t.id, t]));
+  const out = new Map<string, MonthEntry["tied"]>();
+  for (const a of actuals) {
+    const k = key(a.lineItemId, a.year, a.month);
+    const main = a.bankTransactionId ? byId.get(a.bankTransactionId) : undefined;
+    if (!main) {
+      out.set(k, null);
+      continue;
+    }
+    const all = [main, ...(a.partIds ?? []).map((id) => byId.get(id)).filter((t): t is (typeof txns)[number] => !!t)];
+    out.set(k, {
+      merchant: main.merchant,
+      account: main.account.nickname || displayAccountName(main.account.name),
+      postedOn: main.postedOn.toISOString().slice(0, 10),
+      cents: all.map((t) => Math.abs(toCents(t.amount))),
+    });
+  }
+  return out;
 }
 
 /** The month, worked out once per page load however many parts of the page ask for it. */
@@ -292,6 +325,7 @@ async function buildMonthView(year: number, month: number): Promise<MonthView> {
   }
   const autoPaid = new Set(actuals.filter((a) => a.source === "auto").map((a) => key(a.lineItemId, a.year, a.month)));
   const bankLinked = new Set(actuals.filter((a) => a.bankTransactionId).map((a) => key(a.lineItemId, a.year, a.month)));
+  const tiedMap = await tiedCharges(actuals.filter((a) => a.year === year && a.month === month));
   const paidOnMap = new Map(
     actuals.map((a) => [
       key(a.lineItemId, a.year, a.month),
@@ -396,6 +430,7 @@ async function buildMonthView(year: number, month: number): Promise<MonthView> {
       paidOn: paidOnMap.get(k) ?? null,
       autoPaid: autoPaid.has(k),
       bankLinked: bankLinked.has(k),
+      ...(tiedMap.has(k) ? { tied: tiedMap.get(k) } : {}),
       skipped: plan?.skipped ?? false,
       adjusted: budgeted !== (planned.get(item.id) ?? 0) && !rateKeys.has(k),
       half: halfFor(item.dueDay, item.periodAssignment as never, splitDay),
@@ -465,6 +500,7 @@ async function buildMonthView(year: number, month: number): Promise<MonthView> {
         paidOn: paidOnMap.get(k) ?? null,
         autoPaid: autoPaid.has(k),
         bankLinked: bankLinked.has(k),
+        ...(tiedMap.has(k) ? { tied: tiedMap.get(k) } : {}),
         skipped: plan?.skipped ?? false,
         adjusted: budgeted !== toCents(item.plannedAmount) && !rateKeys.has(k),
         half: halfFor(item.dueDay, item.periodAssignment as never, splitDay),

@@ -148,8 +148,9 @@ export async function assignPaydayNumbers(): Promise<number> {
  * carried from last month, so a bill from months back whose charge came in (or came in before
  * the bill was set up) stays "unpaid." For each month from a year back to two months ago,
  * oldest first, an unpaid bill is recorded from an unlinked charge when it's sure: the merchant
- * was confirmed for the bill before, the charge names the bill, or it's the bill's amount to the
- * cent (a same-category charge counts only at the exact amount). Charges are used once.
+ * was confirmed for the bill before, the charge names the bill, or it's a same-category charge at
+ * the bill's amount. An amount alone never counts: a new $16 bill once picked up a year of
+ * unrelated $16 store charges. Charges are used once.
  */
 export async function recordPastMonths(monthsBack = 12): Promise<number> {
   const { getMonthView } = await import("./month");
@@ -196,6 +197,7 @@ export async function recordPastMonths(monthsBack = 12): Promise<number> {
       const t = free.find((x) => x.id === s.txnId)!;
       const bill = bills.find((b) => b.lineItemId === s.lineItemId)!;
       const exact = Math.abs(s.amountCents - bill.budgetedCents) <= 50;
+      if (s.reason === "exact amount") continue;
       if (s.reason === "category" && !exact) continue;
       await recordActual(s.lineItemId, s.year, s.month, s.amountCents, undefined, new Date(`${t.postedOn}T00:00:00Z`));
       await prisma.actualEntry.update({ where: { lineItemId_year_month: { lineItemId: s.lineItemId, year: s.year, month: s.month } }, data: { source: "auto" } });
