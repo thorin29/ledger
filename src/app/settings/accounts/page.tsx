@@ -12,6 +12,7 @@ import { Card, EmptyState, Pill, SectionHeading } from "@/components/ui";
 import { AccountsForm, AccountRow } from "../../setup/accounts/form";
 import { LinkAccountToBank } from "../bank";
 import { AccountEditor, RowLink } from "./editor";
+import { olderCopies } from "@/server/bank/merge";
 import { PlanningExtras } from "../../insights/settings/setup-panel";
 import { cushionSetting } from "@/server/envelopes";
 import { getMonthPlan } from "@/server/month-plan";
@@ -146,6 +147,7 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
             key={editing.id}
             types={TYPE_OPTIONS}
             people={people}
+            olderCopies={await olderCopies(editing.id)}
             a={{
               id: editing.id,
               displayName: editing.displayName,

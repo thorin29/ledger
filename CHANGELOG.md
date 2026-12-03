@@ -3,6 +3,15 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.122.0]
+
+### Added
+- **Merge a reconnected bank's accounts.** Reconnecting a bank on the feed's side can bring every
+  account back under a new id, so each shows twice. Settings › Accounts now spots the new copy (same
+  bank and name, added later) and offers "Merge into the older one": transactions it already has (same
+  amount, posted within a few days) are matched and keep their category, bill and links; the rest move
+  over; the feed's new id lands on the older account from then on. Changes files: `mergeBankAccount`.
+
 ## [0.121.0]
 
 ### Added

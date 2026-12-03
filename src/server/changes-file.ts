@@ -33,6 +33,8 @@ const Op = z.discriminatedUnion("op", [
     nickname: z.string().max(60).nullable(),
   }),
   z.object({ op: z.literal("mergeAccount"), fromId: id, intoId: id }),
+  /** A bank-feed account that came back under a new id: folded into its older copy. */
+  z.object({ op: z.literal("mergeBankAccount"), fromId: id, intoId: id }),
   z.object({
     op: z.literal("createCategory"),
     name: z.string().min(1).max(60),
@@ -327,6 +329,11 @@ export async function previewChanges(
           ? `Call ${bank.get(op.bankAccountId)} "${op.nickname}"`
           : `Clear the nickname on ${bank.get(op.bankAccountId)}`;
         break;
+      case "mergeBankAccount":
+        need(bank.has(op.fromId), "Bank account");
+        need(bank.has(op.intoId), "Bank account");
+        text = `Merge the new copy of ${bank.get(op.fromId)} into the older one (same transactions matched, the rest moved)`;
+        break;
       case "mergeAccount":
         need(account.has(op.fromId), "Account");
         need(account.has(op.intoId), "Account");
@@ -547,6 +554,11 @@ export async function applyChanges(
             data: { nickname: op.nickname?.trim() || null },
           });
           break;
+        case "mergeBankAccount": {
+          const { mergeBankAccounts } = await import("./bank/merge");
+          await mergeBankAccounts(op.fromId, op.intoId);
+          break;
+        }
         case "mergeAccount": {
           if (op.fromId === op.intoId) throw new Error("Same account");
           await prisma.lineItem.updateMany({

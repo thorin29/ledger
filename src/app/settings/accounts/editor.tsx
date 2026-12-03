@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CARD_COLORS, cardColor, isCustomColor } from "@/lib/card-colors";
-import { saveAccountAction, setAccountOwnerAction, type AccountEdit } from "../bank-actions";
+import { mergeBankAccountAction, saveAccountAction, setAccountOwnerAction, type AccountEdit } from "../bank-actions";
 
 let dirty = false;
 
@@ -51,7 +51,17 @@ export interface EditorAccount {
 
 const field = "w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm";
 
-export function AccountEditor({ a, types, people }: { a: EditorAccount; types: Array<{ value: string; label: string }>; people: Array<{ id: string; name: string }> }) {
+export function AccountEditor({
+  a,
+  types,
+  people,
+  olderCopies = [],
+}: {
+  a: EditorAccount;
+  types: Array<{ value: string; label: string }>;
+  people: Array<{ id: string; name: string }>;
+  olderCopies?: Array<{ id: string; name: string }>;
+}) {
   const router = useRouter();
   const start0: AccountEdit = {
     nickname: a.nickname ?? "",
@@ -179,6 +189,25 @@ export function AccountEditor({ a, types, people }: { a: EditorAccount; types: A
           </span>
         </label>
       ) : null}
+      {olderCopies.map((o) => (
+        <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-warn-soft px-3 py-2 text-sm">
+          <span className="flex-1">Looks like a new copy of {o.name}, from reconnecting the bank.</span>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const r = await mergeBankAccountAction(a.id, o.id);
+                setNote(r);
+                if (r.ok) router.push(`/settings/accounts?edit=${o.id}`);
+              })
+            }
+            className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-on-accent"
+          >
+            Merge into the older one
+          </button>
+        </div>
+      ))}
       <p className="border-t border-line pt-3 text-xs text-muted">
         {a.ownerId
           ? `${people.find((p) => p.id === a.ownerId)?.name ?? "Someone else"}'s: not counted, watched for money moved with them`

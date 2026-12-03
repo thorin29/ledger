@@ -108,6 +108,19 @@ export async function setAccountHiddenAction(id: string, hidden: boolean): Promi
   }
 }
 
+/** Folds a bank-feed account that came back under a new id into its older copy. */
+export async function mergeBankAccountAction(fromId: string, intoId: string): Promise<BankActionState> {
+  try {
+    await requireUser();
+    const { mergeBankAccounts } = await import("@/server/bank/merge");
+    const r = await mergeBankAccounts(String(fromId), String(intoId));
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Merged: ${r.matched} matched, ${r.moved} moved.` };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 /** Whose an account is: "mine", "hidden", or a person's category id. */
 export async function setAccountOwnerAction(id: string, owner: string): Promise<BankActionState> {
   try {
