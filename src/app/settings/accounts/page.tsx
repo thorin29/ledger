@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import { cyclePlanCards } from "@/server/cycle-cards";
 import Link from "next/link";
 import { applyTypeGuesses, listBankAccounts, type BankAccountView } from "@/server/bank/accounts";
@@ -34,7 +35,10 @@ const BY_HAND = "By hand";
 export default async function AccountsSettings({ searchParams }: { searchParams: Promise<{ g?: string; edit?: string }> }) {
   const { g, edit } = await searchParams;
   if (configuredKey()) await applyTypeGuesses();
-  const [accounts, connection, ledger, cushion, plan, cycleCards] = await Promise.all([listBankAccounts(), getConnection(), listAccounts({ includeInactive: true }), cushionSetting(), getMonthPlan().catch(() => null), cyclePlanCards()]);
+  const [accounts, connection, ledger, cushion, plan, cycleCards, people] = await Promise.all([
+    listBankAccounts(), getConnection(), listAccounts({ includeInactive: true }), cushionSetting(), getMonthPlan().catch(() => null), cyclePlanCards(),
+    prisma.category.findMany({ where: { managedForOthers: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<Array<{ id: string; name: string }>>,
+  ]);
   const debt = { cents: plan?.debt.cents ?? 0, automatic: (plan?.debt.source ?? "auto") !== "set", targetCents: plan?.debt.targetCents ?? null, shortCents: plan?.debt.shortCents ?? 0 };
   const typed = ledger.filter((a) => a.origin !== "bank");
 
@@ -43,7 +47,8 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
   const tabs = [
     ...GROUPS.map((gr) => ({ key: gr.name, rows: active.filter((a) => gr.types.includes(a.type)), total: true })).filter((x) => x.rows.length),
     { key: "Empty", rows: live.filter((a) => a.dormant), total: false },
-    { key: "Hidden", rows: accounts.filter((a) => a.hidden), total: false },
+    { key: "Someone Else's", rows: accounts.filter((a) => a.ownerId), total: false },
+    { key: "Hidden", rows: accounts.filter((a) => a.hidden && !a.ownerId), total: false },
   ].filter((x) => x.rows.length);
   const handTab = g === BY_HAND || (!tabs.length && typed.length > 0);
   const current = handTab ? null : (tabs.find((x) => x.key === g) ?? tabs[0] ?? null);
@@ -86,7 +91,7 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
               <span className="block text-xs text-muted">
                 {x.key} · {x.rows.length}
               </span>
-              <span className={`tnum block text-lg font-bold ${x.total ? (total < 0 ? "text-danger" : "") : "text-muted"}`}>{x.total ? formatCents(total) : x.key === "Hidden" ? "Ignored" : "Folded"}</span>
+              <span className={`tnum block text-lg font-bold ${x.total ? (total < 0 ? "text-danger" : "") : "text-muted"}`}>{x.total ? formatCents(total) : x.key === "Hidden" ? "Ignored" : x.key === "Someone Else's" ? "Watched" : "Folded"}</span>
             </RowLink>
           );
         })}
@@ -140,6 +145,7 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
           <AccountEditor
             key={editing.id}
             types={TYPE_OPTIONS}
+            people={people}
             a={{
               id: editing.id,
               displayName: editing.displayName,
@@ -148,6 +154,7 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
               nickname: editing.nickname,
               type: editing.type,
               hidden: editing.hidden,
+              ownerId: editing.ownerId,
               spending: SPENDING_TYPES.includes(editing.type),
               closeDay: editing.statementCloseDay,
               dueDay: editing.paymentDueDay,

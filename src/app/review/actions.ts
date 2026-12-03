@@ -166,3 +166,29 @@ export async function unmarkPaidAction(settleId: string): Promise<ReviewState> {
     return failure(error);
   }
 }
+
+/** A regular payment from a person: an amount each month and the category it's for. */
+export async function addRegularPaymentAction(personId: string, amount: string, categoryId: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const cents = Math.round(Number(String(amount).replace(/[$,\s]/g, "")) * 100);
+    const { addRegularPayment } = await import("@/server/people-accounts");
+    await addRegularPayment(String(personId), cents, String(categoryId));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function removeRegularPaymentAction(id: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { removeRegularPayment } = await import("@/server/people-accounts");
+    await removeRegularPayment(String(id));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}

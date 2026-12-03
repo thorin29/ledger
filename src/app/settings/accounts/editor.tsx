@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CARD_COLORS, cardColor, isCustomColor } from "@/lib/card-colors";
-import { saveAccountAction, setAccountHiddenAction, type AccountEdit } from "../bank-actions";
+import { saveAccountAction, setAccountOwnerAction, type AccountEdit } from "../bank-actions";
 
 let dirty = false;
 
@@ -39,6 +39,7 @@ export interface EditorAccount {
   nickname: string | null;
   type: string;
   hidden: boolean;
+  ownerId: string | null;
   spending: boolean;
   closeDay: number | null;
   dueDay: number | null;
@@ -50,7 +51,7 @@ export interface EditorAccount {
 
 const field = "w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm";
 
-export function AccountEditor({ a, types }: { a: EditorAccount; types: Array<{ value: string; label: string }> }) {
+export function AccountEditor({ a, types, people }: { a: EditorAccount; types: Array<{ value: string; label: string }>; people: Array<{ id: string; name: string }> }) {
   const router = useRouter();
   const start0: AccountEdit = {
     nickname: a.nickname ?? "",
@@ -178,7 +179,15 @@ export function AccountEditor({ a, types }: { a: EditorAccount; types: Array<{ v
           </span>
         </label>
       ) : null}
-      <p className="border-t border-line pt-3 text-xs text-muted">{a.hidden ? "Hidden: ignored everywhere" : a.spending ? "Counts as spending · in net worth" : "In net worth only"}</p>
+      <p className="border-t border-line pt-3 text-xs text-muted">
+        {a.ownerId
+          ? `${people.find((p) => p.id === a.ownerId)?.name ?? "Someone else"}'s: not counted, watched for money moved with them`
+          : a.hidden
+            ? "Hidden: ignored everywhere"
+            : a.spending
+              ? "Counts as spending · in net worth"
+              : "In net worth only"}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={pending || !changed} className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-50">
           {pending ? "Saving…" : "Save"}
@@ -187,15 +196,27 @@ export function AccountEditor({ a, types }: { a: EditorAccount; types: Array<{ v
           Undo changes
         </button>
         {note ? <span className={`text-xs ${note.ok ? "text-ok" : "text-danger"}`}>{note.message}</span> : null}
-        <button
-          type="button"
-          disabled={pending}
-          className="ml-auto text-sm font-semibold text-muted hover:text-foreground"
-          title={a.hidden ? "Count it again" : "Ignored everywhere: not spending, not net worth, no transfer matching"}
-          onClick={() => start(async () => { const r = await setAccountHiddenAction(a.id, !a.hidden); setNote(r); if (r.ok) router.refresh(); })}
-        >
-          {a.hidden ? "Show account" : "Hide account"}
-        </button>
+        <label className="ml-auto flex items-center gap-2 text-sm">
+          <span className="font-semibold text-muted">Whose</span>
+          <select
+            aria-label="Whose account"
+            disabled={pending}
+            value={a.ownerId ?? (a.hidden ? "hidden" : "mine")}
+            onChange={(e) => {
+              const owner = e.target.value;
+              start(async () => { const r = await setAccountOwnerAction(a.id, owner); setNote(r); if (r.ok) router.refresh(); });
+            }}
+            className="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
+          >
+            <option value="mine">Mine</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                Belongs to: {p.name}
+              </option>
+            ))}
+            <option value="hidden">Hidden (ignored)</option>
+          </select>
+        </label>
       </div>
     </form>
   );

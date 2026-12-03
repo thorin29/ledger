@@ -108,6 +108,20 @@ export async function setAccountHiddenAction(id: string, hidden: boolean): Promi
   }
 }
 
+/** Whose an account is: "mine", "hidden", or a person's category id. */
+export async function setAccountOwnerAction(id: string, owner: string): Promise<BankActionState> {
+  try {
+    await requireUser();
+    const { setAccountOwner } = await import("@/server/people-accounts");
+    const o = String(owner);
+    await setAccountOwner(String(id), o === "mine" || o === "hidden" ? { mode: o } : { mode: "person", personId: o });
+    revalidatePath("/", "layout");
+    return { ok: true, message: "Saved." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function setBillsSourceAction(bankAccountId: string): Promise<BankActionState> {
   try {
     await requireUser();

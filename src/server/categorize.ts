@@ -55,14 +55,15 @@ export async function applyCategories(ids?: string[]): Promise<number> {
   await applyTransferRules();
   const rows = (await prisma.bankTransaction.findMany({
     // "person" is set by hand; "item" is an Amazon refund given its returned item's category.
-    where: { categorySource: { notIn: ["person", "item"] }, ...(ids ? { id: { in: ids } } : {}) },
+    // Money in from someone else's account is sorted by attributePeople.
+    where: { categorySource: { notIn: ["person", "item"] }, OR: [{ personId: null }, { amount: { lte: 0 } }], ...(ids ? { id: { in: ids } } : {}) },
     select: {
       id: true, merchant: true, description: true, amount: true, kind: true, categoryId: true, categorySource: true,
       account: { select: { type: true } },
       actual: { select: { lineItem: { select: { categoryId: true } } } },
     },
   })) as Row[];
-  if (!rows.length) return await amazonFollowUps();
+  if (!rows.length) return (await amazonFollowUps()) + (await people());
 
   const rules = new Map(
     ((await prisma.categoryRule.findMany({ select: { merchantKey: true, categoryId: true } })) as Array<{ merchantKey: string; categoryId: string }>).map((r) => [r.merchantKey, r.categoryId]),
@@ -98,7 +99,7 @@ export async function applyCategories(ids?: string[]): Promise<number> {
       changed += chunk.length;
     }
   }
-  return changed + (await amazonFollowUps());
+  return changed + (await amazonFollowUps()) + (await people());
 }
 
 /** Amazon items left without a category get another look, and refunds take their item's category. */
@@ -148,4 +149,11 @@ export async function resetTransactionCategory(txnId: string): Promise<void> {
   if (!found) throw new NotFoundError("Transaction");
   await prisma.bankTransaction.update({ where: { id: txnId }, data: { categorySource: "guess", categoryId: null } });
   await applyCategories([txnId]);
+}
+
+/** Money moved with someone else's account is tagged and sorted last; it never fails categorizing. */
+async function people(): Promise<number> {
+  const { attributePeople } = await import("./people-accounts");
+  await attributePeople().catch((error) => console.error("People's accounts:", error instanceof Error ? error.message : error));
+  return 0;
 }

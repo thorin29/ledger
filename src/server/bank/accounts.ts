@@ -26,6 +26,8 @@ export interface BankAccountView {
   type: AccountType;
   typeGuessed: boolean;
   hidden: boolean;
+  /** Someone else's account: the person (a "for others" category). */
+  ownerId: string | null;
   dormant: boolean;
   /** Keeps the bills balance current. */
   isBillsSource: boolean;
@@ -122,6 +124,7 @@ export async function listBankAccounts(): Promise<BankAccountView[]> {
         type: a.type,
         typeGuessed: a.typeSource === "guess",
         hidden: a.hidden,
+        ownerId: (a as { ownerId?: string | null }).ownerId ?? null,
         dormant: isDormant(balanceCents, latestOn),
         isBillsSource: Boolean(a.linkedAccountId && a.linkedAccountId === settings.billsAccountId),
         linkedAccountId: a.linkedAccountId,
@@ -156,7 +159,7 @@ export async function setBankAccountHidden(id: string, hidden: boolean): Promise
   const linked = current.linkedAccountId
     ? ((await prisma.account.findUnique({ where: { id: current.linkedAccountId }, select: { origin: true } })) as { origin: string } | null)
     : null;
-  await prisma.bankAccount.update({ where: { id }, data: { hidden, ...(hidden && linked?.origin !== "bank" ? { linkedAccountId: null } : {}) } });
+  await prisma.bankAccount.update({ where: { id }, data: { hidden, ...(hidden ? {} : { ownerId: null }), ...(hidden && linked?.origin !== "bank" ? { linkedAccountId: null } : {}) } });
   await refreshTransfers(LONG_AGO());
   await applyCategories();
   const { syncLedgerAccounts } = await import("./ledger");
@@ -192,6 +195,8 @@ export interface BankTransactionView {
   owed: { personId: string; personName: string; cents: number } | null;
   /** The bill (and month) this charge paid, when it's tied to a recorded payment. */
   paidBill?: { name: string; year: number; month: number } | null;
+  /** Money moved with someone else's account: who, and whether it was one of their regular payments. */
+  person?: { name: string; regular: boolean } | null;
 }
 
 export async function listBankTransactions({
@@ -217,7 +222,8 @@ export async function listBankTransactions({
   // Merchant and description are encrypted, so a search reads recent rows and matches them here.
   const rows = await prisma.bankTransaction.findMany({
     where: {
-      ...(accountId ? { accountId } : {}),
+      // Someone else's account shows only when it's picked.
+      ...(accountId ? { accountId } : { account: { ownerId: null } }),
       // "none": money out with no category, or split with a part that has none.
       ...(category === "none"
         ? { kind: "NORMAL" as const, amount: { lt: 0 }, OR: [{ categoryId: null, splits: { none: {} } }, { splits: { some: { categoryId: null } } }] }
@@ -231,6 +237,7 @@ export async function listBankTransactions({
     include: {
       account: { select: { name: true, nickname: true, institution: true } },
       splits: { select: { id: true, categoryId: true, amount: true, note: true, source: true, category: { select: { name: true } } } },
+      person: { select: { name: true } },
     },
   });
   const shown = (rows as Array<{
@@ -246,6 +253,8 @@ export async function listBankTransactions({
     categorySource: string;
     account: { name: string; nickname: string | null; institution: string | null };
     splits: Array<{ id: string; categoryId: string | null; amount: { toString(): string }; note: string | null; source: string; category: { name: string } | null }>;
+    personId: string | null;
+    person: { name: string } | null;
   }>)
     .filter((r) => !text || r.merchant.toLowerCase().includes(text) || r.description.toLowerCase().includes(text))
     .slice(0, limit);
@@ -282,5 +291,6 @@ export async function listBankTransactions({
       return o && o.categoryId ? { personId: o.categoryId, personName: o.category?.name ?? "", cents: -toCents(o.amount) } : null;
     })(),
     paidBill: paidBill.get(r.id) ?? null,
+    person: r.person ? { name: r.person.name, regular: toCents(r.amount) > 0 && !!r.categoryId && r.categoryId !== r.personId } : null,
   }));
 }

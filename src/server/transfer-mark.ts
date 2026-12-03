@@ -90,7 +90,8 @@ export async function applyTransferRules(): Promise<number> {
   const keys = await rules();
   if (!keys.size) return 0;
   const rows = (await prisma.bankTransaction.findMany({
-    where: { kind: "NORMAL", categorySource: { not: "person" } },
+    // Money moved with someone else's account is theirs, not a move between your accounts.
+    where: { kind: "NORMAL", categorySource: { not: "person" }, personId: null },
     select: { id: true, merchant: true },
   })) as Array<{ id: string; merchant: string }>;
   const hits = rows.filter((r) => keys.has(merchantKey(r.merchant)));

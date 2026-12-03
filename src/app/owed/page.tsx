@@ -5,12 +5,18 @@ import { owedSummary } from "@/server/owed";
 import { formatCents } from "@/lib/money";
 import { EmptyState } from "@/components/ui";
 import { PersonCard } from "./person-card";
+import { prisma } from "@/lib/prisma";
+import { accountsOf, regularPayments } from "@/server/people-accounts";
 
 export const dynamic = "force-dynamic";
 
 export default async function OwedPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   const showPaid = (await searchParams).paid === "1";
   const list = await owedSummary();
+  const [extras, categories] = await Promise.all([
+    Promise.all(list.map(async (p) => [p.id, { regular: await regularPayments(p.id), accounts: await accountsOf(p.id) }] as const)).then((e) => new Map(e)),
+    prisma.category.findMany({ where: { managedForOthers: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<Array<{ id: string; name: string }>>,
+  ]);
   const owing = list.filter((p) => p.openCents > 0);
   const paidUp = list.filter((p) => p.openCents <= 0);
   const open = list.reduce((s, p) => s + Math.max(0, p.openCents), 0);
@@ -41,7 +47,7 @@ export default async function OwedPage({ searchParams }: { searchParams: Promise
       ) : (
         <>
           {(showPaid ? list : owing).map((p) => (
-            <PersonCard key={p.id} person={p} showPaid={showPaid} />
+            <PersonCard key={p.id} person={p} showPaid={showPaid} regular={extras.get(p.id)?.regular ?? []} accounts={extras.get(p.id)?.accounts ?? []} categories={categories} />
           ))}
           {!showPaid && !owing.length ? <EmptyState>Everyone's paid up.</EmptyState> : null}
           {!showPaid && paidUp.length ? (

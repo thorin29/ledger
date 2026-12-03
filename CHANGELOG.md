@@ -3,6 +3,21 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.121.0]
+
+### Added
+- **Someone else's accounts.** In Settings › Accounts, "Whose" can make an account a person's
+  ("Belongs to: …", for any "for others" person). It stays out of your balances, spending, budgets
+  and Transactions like a hidden account, but it's watched: money moved between it and your accounts
+  is tagged with that person instead of being a transfer between your own accounts.
+- **Regular payments.** On Owed to You, a person can have regular payments (an amount each month and
+  what it's for, like a share of a bill). Money in from their account is sorted on its own: the first
+  payment each month at a regular amount goes to that category; anything else, a second payment of
+  the same amount included, goes to the person and pays back what they owe. A category picked by hand
+  always stays. Transactions tags them "From <person>" and "· Regular".
+- People with an account or regular payment set show on Owed to You even with nothing owed.
+- Database change (migration 0033).
+
 ## [0.120.0]
 
 ### Added

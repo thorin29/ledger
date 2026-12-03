@@ -3,13 +3,28 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { OwedPerson } from "@/server/owed";
-import { approvePaybackAction, dismissPaybackAction, markPaidAction, unlinkPaybackAction, unmarkPaidAction } from "../review/actions";
+import type { RegularPaymentView } from "@/server/people-accounts";
+import { addRegularPaymentAction, approvePaybackAction, dismissPaybackAction, markPaidAction, removeRegularPaymentAction, unlinkPaybackAction, unmarkPaidAction } from "../review/actions";
 
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** One person on Owed to You: open charges to tick, payments that match, and what's paid. */
-export function PersonCard({ person, showPaid = true }: { person: OwedPerson; showPaid?: boolean }) {
+export function PersonCard({
+  person,
+  showPaid = true,
+  regular = [],
+  accounts = [],
+  categories = [],
+}: {
+  person: OwedPerson;
+  showPaid?: boolean;
+  regular?: RegularPaymentView[];
+  accounts?: Array<{ id: string; name: string; institution: string | null }>;
+  categories?: Array<{ id: string; name: string }>;
+}) {
+  const [regAmount, setRegAmount] = useState("");
+  const [regCategory, setRegCategory] = useState("");
   const open = person.charges.filter((c) => c.coveredCents < c.cents);
   const paid = person.charges.filter((c) => c.coveredCents >= c.cents);
   const [ticked, setTicked] = useState<string[]>([]);
@@ -38,7 +53,42 @@ export function PersonCard({ person, showPaid = true }: { person: OwedPerson; sh
       <p className="tnum px-5 text-xs text-muted">
         {money(person.markedCents)} owed · {money(person.paidCents)} paid back
       </p>
-      <div className="mt-3 grid grid-cols-1 border-t border-line md:grid-cols-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-5 py-2.5 text-sm">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Regular Payments</span>
+        {regular.map((r) => (
+          <span key={r.id} className="tnum inline-flex items-center gap-1.5 rounded-md bg-neutral-soft px-2 py-0.5">
+            <b>{money(r.cents)}</b> monthly <span className="text-muted">→ {r.categoryName}</span>
+            <button type="button" disabled={busy} aria-label={`Remove ${money(r.cents)} to ${r.categoryName}`} onClick={() => run(() => removeRegularPaymentAction(r.id))} className="ml-1 text-muted hover:text-foreground">
+              ×
+            </button>
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5">
+          <input value={regAmount} onChange={(e) => setRegAmount(e.target.value)} inputMode="decimal" placeholder="$ amount" aria-label="Regular amount" className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
+          <select value={regCategory} onChange={(e) => setRegCategory(e.target.value)} aria-label="For" className="max-w-[12rem] rounded-md border border-line bg-surface px-2 py-1 text-xs">
+            <option value="">For…</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy || !regAmount || !regCategory}
+            onClick={() => run(() => addRegularPaymentAction(person.id, regAmount, regCategory), () => { setRegAmount(""); setRegCategory(""); })}
+            className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold"
+          >
+            Add
+          </button>
+        </span>
+        {accounts.length ? (
+          <span className="ml-auto text-xs text-muted">
+            Their accounts: {accounts.map((a) => a.name).join(", ")} · watched, not counted
+          </span>
+        ) : null}
+      </div>
+      <div className="grid grid-cols-1 border-t border-line md:grid-cols-2">
         <div className="px-5 py-3">
           <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted">Open Charges</h3>
           {!open.length ? <p className="py-1 text-sm text-muted">Nothing open.</p> : null}

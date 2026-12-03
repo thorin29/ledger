@@ -172,6 +172,12 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
   const list = await people();
   if (!list.length) return [];
   const ids = list.map((p) => p.id);
+  // Someone with an account of theirs watched, or a regular payment set, shows even with nothing owed.
+  const [ownedBy, regularBy] = await Promise.all([
+    prisma.bankAccount.findMany({ where: { ownerId: { in: ids } }, select: { ownerId: true } }) as Promise<Array<{ ownerId: string }>>,
+    prisma.regularPayment.findMany({ where: { personId: { in: ids } }, select: { personId: true } }) as Promise<Array<{ personId: string }>>,
+  ]);
+  const setUp = new Set([...ownedBy.map((a) => a.ownerId), ...regularBy.map((r) => r.personId)]);
   const hidden = { account: { hidden: false } };
   const whole = (await prisma.bankTransaction.findMany({
     where: { categoryId: { in: ids }, pending: false, kind: "NORMAL", splits: { none: {} }, ...hidden },
@@ -252,7 +258,7 @@ export async function owedSummary(now = new Date()): Promise<OwedPerson[]> {
         if (keys) matches.push(m);
         else if (t.postedOn.getTime() >= now.getTime() - 60 * DAY) maybe.push(m);
       }
-    if (!charges.length && !paybacks.length) continue;
+    if (!charges.length && !paybacks.length && !setUp.has(p.id)) continue;
     out.push({ ...p, charges, paybacks, settled, markedCents, paidCents, openCents: markedCents - paidCents, matches, maybe: maybe.slice(0, 8) });
   }
   return out.sort((a, b) => b.openCents - a.openCents || a.name.localeCompare(b.name));

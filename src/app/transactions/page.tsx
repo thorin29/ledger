@@ -151,6 +151,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                               <span className="truncate font-semibold" title={r.description}>
                                 {r.merchant}
                               </span>
+                              {r.person ? (
+                                <Pill tone="info">
+                                  {Number(r.amountCents) > 0 ? "From" : "To"} {r.person.name}
+                                  {r.person.regular ? " · Regular" : ""}
+                                </Pill>
+                              ) : null}
                               {r.paidBill ? (
                                 <Pill tone="info">
                                   Paid: {r.paidBill.name} · {new Date(Date.UTC(r.paidBill.year, r.paidBill.month - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
