@@ -3,6 +3,11 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.123.2]
+
+### Changed
+- Owed to You lists a person's open charges newest first.
+
 ## [0.123.1]
 
 ### Fixed

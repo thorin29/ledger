@@ -25,7 +25,7 @@ export function PersonCard({
 }) {
   const [regAmount, setRegAmount] = useState("");
   const [regCategory, setRegCategory] = useState("");
-  const open = person.charges.filter((c) => c.coveredCents < c.cents);
+  const open = person.charges.filter((c) => c.coveredCents < c.cents).reverse(); // newest first
   const paid = person.charges.filter((c) => c.coveredCents >= c.cents);
   const [ticked, setTicked] = useState<string[]>([]);
   const [pick, setPick] = useState("");
