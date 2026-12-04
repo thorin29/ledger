@@ -14,6 +14,7 @@ import { describeDifference, tryParseCents } from "@/lib/quick-entry";
 import { Pill, ProgressBar, TextInput, buttonClass, type PillTone } from "@/components/ui";
 import { shortDate, shortMonth, type RowEntry } from "./row-model";
 import { Icon } from "@/components/icons";
+import { SwitchCompany } from "./switch-company";
 
 const INITIAL: FormState = { ok: true };
 
@@ -348,6 +349,11 @@ function EntryPanel({ row, onClose }: { row: RowEntry; onClose: () => void }) {
           </p>
         ) : null}
 
+        {!income && row.kind === "BILL" ? (
+          <div className="mb-3">
+            <SwitchCompany lineItemId={row.lineItemId} />
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-end gap-3">
           <label className="w-40">
             <span className="mb-1.5 block text-[13px] font-semibold">

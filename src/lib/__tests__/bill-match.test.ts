@@ -71,6 +71,13 @@ describe("suggestMatches", () => {
     expect(s[0]).toMatchObject({ txnId: "new", reason: "name", month: 11 });
   });
 
+  it("doesn't take a new company named like the bill once the bill has a company (that's a switch)", () => {
+    const rules = new Map([["k-old", new Set(["ins"])]]);
+    const ins = bill({ lineItemId: "ins", name: "Auto Insurance", dueDay: 30, month: 11, budgetedCents: 31_758, knownWords: ["shieldco"] });
+    const s = suggestMatches([ins], [txn({ id: "n", postedOn: "2026-12-01", amountCents: -28_910, merchant: "Roadway Insurance", merchantKey: "k-new" })], rules, new Set());
+    expect(s).toEqual([]);
+  });
+
   it("prefers one charge that fits over a total", () => {
     const s = suggestMatches(
       [bill()],

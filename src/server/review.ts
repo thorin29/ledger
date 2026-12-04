@@ -68,7 +68,7 @@ export interface Review {
   count: number;
 }
 
-type TxnRow = {
+export type TxnRow = {
   id: string;
   postedOn: Date;
   amount: { toString(): string };
@@ -97,7 +97,7 @@ export async function ruleCategoryNames(): Promise<Map<string, string>> {
   return new Map(rows.filter((r) => r.category).map((r) => [r.merchantKey, r.category!.name]));
 }
 
-async function recentTransactions(days: number): Promise<TxnRow[]> {
+export async function recentTransactions(days: number): Promise<TxnRow[]> {
   const parts = await billPartIds();
   return ((await prisma.bankTransaction.findMany({
     where: {
@@ -112,7 +112,7 @@ async function recentTransactions(days: number): Promise<TxnRow[]> {
 }
 
 /** Unpaid bills and expected income for this month, plus anything carried. */
-async function openBills(): Promise<Array<MonthEntry>> {
+export async function openBills(): Promise<Array<MonthEntry>> {
   const { year, month } = localYearMonth();
   const view = await getMonthView(year, month);
   const all = [...view.carried, ...view.halves[0].entries, ...view.halves[1].entries, ...view.surplusItems, ...view.income];
@@ -155,7 +155,9 @@ async function buildReview(): Promise<Review> {
   for (const p of paidBy) if (p.bankTransaction) for (const w of tokens(p.bankTransaction.merchant)) if (!generic.has(w)) knownWords.set(p.lineItemId, (knownWords.get(p.lineItemId) ?? new Set()).add(w));
   const matchBills: MatchBill[] = bills.map((b) => ({
     lineItemId: b.lineItemId, year: b.year, month: b.month, name: b.name, kind: b.kind, dueDay: b.dueDay, budgetedCents: b.budgetedCents,
-    overdue: b.carriedFrom !== null, category: b.categoryName, knownWords: [...(knownWords.get(b.lineItemId) ?? [])],
+    overdue: b.carriedFrom !== null, category: b.categoryName,
+    // Words describing the bill ("insurance") say nothing about which company it is.
+    knownWords: [...(knownWords.get(b.lineItemId) ?? [])].filter((w) => !tokens(`${b.name} ${b.categoryName ?? ""}`).has(w)),
   }));
   // Every open month per bill, so a confirmed payment can go to another one.
   const openMonths = new Map<string, Array<{ year: number; month: number }>>();

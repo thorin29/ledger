@@ -152,13 +152,13 @@ export function suggestMatches(
       let score = 0;
       let reason: Suggestion["reason"] | null = null;
       if (known) [score, reason] = [100, "confirmed before"];
-      else if (named) [score, reason] = [70, "name"];
       else if (hasMerchant.has(bill.lineItemId)) {
-        // Another merchant, however close the amount; unless it's the known one under a new name.
+        // Another merchant, however close the amount or named like the bill (that's Review's
+        // "Switched Company?"); unless it's the known one under a new name.
         const words = tokens(t.merchant);
         if (bill.knownWords?.some((w) => words.has(w))) [score, reason] = [70, "name"];
         else reason = null;
-      }
+      } else if (named) [score, reason] = [70, "name"];
       else if (sameCategory(bill.category, t.category)) [score, reason] = [50, "category"];
       else if (exact && bill.budgetedCents >= 1_500) [score, reason] = [40, "exact amount"];
       if (!reason) continue;

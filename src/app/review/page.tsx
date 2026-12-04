@@ -16,6 +16,8 @@ import { listCategories } from "@/server/categories";
 import { needsCategory } from "@/server/needs-category";
 import { CategoryCell } from "../transactions/category-cell";
 import { paybacksToApprove } from "@/server/owed";
+import { switchSuggestions } from "@/server/bill-switch";
+import { SwitchCard } from "./switch-card";
 import { PaybackCard } from "../owed/payback-card";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +28,10 @@ export default async function ReviewPage() {
   const [review, auto, categoryRows, uncategorized, amazon] = await Promise.all([getReview(), recentAutomation(), listCategories(), needsCategory().catch(() => []), amazonAlert().catch(() => null)]);
   const cardFile = await cardFileDue().catch(() => ({ due: false, since: null }));
   const paybacks = await paybacksToApprove().catch(() => []);
+  const switches = await switchSuggestions().catch(() => []);
   const categories = categoryRows.map((c) => ({ id: c.id, name: c.name }));
   const options = categoryRows.map((c) => ({ id: c.id, name: c.name, managedForOthers: c.managedForOthers }));
-  const waiting = review.count + auto.moved.length + uncategorized.length + (amazon ? 1 : 0) + (cardFile.due ? 1 : 0) + paybacks.length;
+  const waiting = review.count + auto.moved.length + uncategorized.length + (amazon ? 1 : 0) + (cardFile.due ? 1 : 0) + paybacks.length + switches.length;
 
   // Recorded payments grouped by bill, newest month first, bills with the newest payment first.
   const byBill = new Map<string, typeof auto.recorded>();
@@ -68,6 +71,16 @@ export default async function ReviewPage() {
               <ul className="space-y-2">
                 {paybacks.map((p) => (
                   <PaybackCard key={`${p.personId}:${p.txnId}`} item={p} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {switches.length ? (
+            <section>
+              <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">Switched Company?</h3>
+              <ul className="space-y-2">
+                {switches.map((s) => (
+                  <SwitchCard key={`${s.lineItemId}:${s.txnId}`} item={s} />
                 ))}
               </ul>
             </section>

@@ -3,6 +3,23 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.123.0]
+
+### Added
+- **Switched company.** When a bill's usual company hasn't charged by the due date and a charge from a
+  company no bill knows shows up near it, in the bill's category or named like the bill and not far
+  from its amount, Review asks "Switched Company?": **Yes, switched** records it, remembers the new
+  company and stops offering the old one; **This month only** records it and remembers nothing; **Not
+  this** never offers it again. When the new price differs, the same card offers it as the new usual
+  amount from that month. An amount alone is never enough.
+- Tracker: a bill's editor has **Switched company…** to tell Ledger the new company with one of its
+  charges, before a due date or when Review doesn't catch it.
+
+### Changed
+- A bill with a known company no longer takes another company's charge just because it's named like
+  the bill ("… Insurance" for an insurance bill); that's asked as a switch instead. Words describing
+  the bill don't count as the company's name either.
+
 ## [0.122.1]
 
 ### Fixed

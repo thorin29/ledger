@@ -192,3 +192,48 @@ export async function removeRegularPaymentAction(id: string): Promise<ReviewStat
     return failure(error);
   }
 }
+
+/** Review › Switched Company?: "switch" remembers the new company, "once" records this month only. */
+export async function confirmSwitchAction(lineItemId: string, year: number, month: number, txnId: string, mode: "switch" | "once"): Promise<ReviewState> {
+  try {
+    const user = await requireUser();
+    const { confirmSwitch } = await import("@/server/bill-switch");
+    await confirmSwitch({ lineItemId: String(lineItemId), year: Number(year), month: Number(month), txnId: String(txnId), mode: mode === "once" ? "once" : "switch", userId: user.id });
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function dismissSwitchAction(lineItemId: string, txnId: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { dismissSwitch } = await import("@/server/bill-switch");
+    await dismissSwitch(String(lineItemId), String(txnId));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Tracker: the bill now pays from this charge's company. */
+export async function switchCompanyAction(lineItemId: string, txnId: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { switchCompany } = await import("@/server/bill-switch");
+    await switchCompany(String(lineItemId), String(txnId));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Recent charges to pick a bill's new company from. */
+export async function recentChargesAction(): Promise<Array<{ id: string; label: string }>> {
+  await requireUser();
+  const { recentCharges } = await import("@/server/bill-switch");
+  return recentCharges();
+}
