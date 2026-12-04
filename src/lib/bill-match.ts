@@ -27,6 +27,9 @@ export interface MatchBill {
   overdue?: boolean;
   /** The bill's category name, to match charges in the same category. */
   category?: string | null;
+  /** Words from the names of merchants that paid this bill before ("shieldco"), so a renamed
+   * merchant ("Shieldco Check") is still offered. */
+  knownWords?: string[];
 }
 
 export interface MatchTxn {
@@ -150,7 +153,12 @@ export function suggestMatches(
       let reason: Suggestion["reason"] | null = null;
       if (known) [score, reason] = [100, "confirmed before"];
       else if (named) [score, reason] = [70, "name"];
-      else if (hasMerchant.has(bill.lineItemId)) reason = null; // another merchant, however close the amount
+      else if (hasMerchant.has(bill.lineItemId)) {
+        // Another merchant, however close the amount; unless it's the known one under a new name.
+        const words = tokens(t.merchant);
+        if (bill.knownWords?.some((w) => words.has(w))) [score, reason] = [70, "name"];
+        else reason = null;
+      }
       else if (sameCategory(bill.category, t.category)) [score, reason] = [50, "category"];
       else if (exact && bill.budgetedCents >= 1_500) [score, reason] = [40, "exact amount"];
       if (!reason) continue;

@@ -3,6 +3,15 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.122.1]
+
+### Fixed
+- **A bill's merchant under a new name is still offered.** Since 0.119.1 a bill with a known merchant
+  only took that merchant, so when a bank renamed it ("Shieldco" → "Shieldco Check") the payment
+  was never offered. A charge whose merchant shares a distinctive word with one that paid the bill
+  before now shows in Review to confirm; confirming remembers the new name.
+- Owed to You: the section is "Monthly Payments" and the amount box says "$ per month".
+
 ## [0.122.0]
 
 ### Added

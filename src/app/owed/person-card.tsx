@@ -54,7 +54,7 @@ export function PersonCard({
         {money(person.markedCents)} owed · {money(person.paidCents)} paid back
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-5 py-2.5 text-sm">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Regular Payments</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Monthly Payments</span>
         {regular.map((r) => (
           <span key={r.id} className="tnum inline-flex items-center gap-1.5 rounded-md bg-neutral-soft px-2 py-0.5">
             <b>{money(r.cents)}</b> monthly <span className="text-muted">→ {r.categoryName}</span>
@@ -64,7 +64,7 @@ export function PersonCard({
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
-          <input value={regAmount} onChange={(e) => setRegAmount(e.target.value)} inputMode="decimal" placeholder="$ amount" aria-label="Regular amount" className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
+          <input value={regAmount} onChange={(e) => setRegAmount(e.target.value)} inputMode="decimal" placeholder="$ per month" aria-label="Amount per month" className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
           <select value={regCategory} onChange={(e) => setRegCategory(e.target.value)} aria-label="For" className="max-w-[12rem] rounded-md border border-line bg-surface px-2 py-1 text-xs">
             <option value="">For…</option>
             {categories.map((c) => (

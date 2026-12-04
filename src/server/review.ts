@@ -144,9 +144,18 @@ async function buildReview(): Promise<Review> {
     .filter((k) => Date.now() - k.row.postedOn.getTime() < 75 * DAY)
     .map((k) => ({ id: k.row.id, postedOn: iso(k.row.postedOn), amountCents: k.cents, merchant: k.row.merchant, description: k.row.description, merchantKey: k.key, category: k.row.category?.name ?? ruleCategory.get(k.key) ?? null }));
 
+  // Merchants that paid each bill before, by name: a merchant renamed by the bank still counts.
+  const paidBy = (await prisma.actualEntry.findMany({
+    where: { lineItemId: { in: [...new Set(bills.map((b) => b.lineItemId))] }, bankTransactionId: { not: null }, createdAt: { gte: new Date(Date.now() - 730 * DAY) } },
+    select: { lineItemId: true, bankTransaction: { select: { merchant: true } } },
+  })) as Array<{ lineItemId: string; bankTransaction: { merchant: string } | null }>;
+  const knownWords = new Map<string, Set<string>>();
+  // Words any bank puts on many merchants don't identify one.
+  const generic = new Set(["check", "transfer", "from", "shares", "debit", "credit", "ach", "deposit", "purchase", "pos", "card", "bank", "web", "com", "www", "pay", "auto"]);
+  for (const p of paidBy) if (p.bankTransaction) for (const w of tokens(p.bankTransaction.merchant)) if (!generic.has(w)) knownWords.set(p.lineItemId, (knownWords.get(p.lineItemId) ?? new Set()).add(w));
   const matchBills: MatchBill[] = bills.map((b) => ({
     lineItemId: b.lineItemId, year: b.year, month: b.month, name: b.name, kind: b.kind, dueDay: b.dueDay, budgetedCents: b.budgetedCents,
-    overdue: b.carriedFrom !== null, category: b.categoryName,
+    overdue: b.carriedFrom !== null, category: b.categoryName, knownWords: [...(knownWords.get(b.lineItemId) ?? [])],
   }));
   // Every open month per bill, so a confirmed payment can go to another one.
   const openMonths = new Map<string, Array<{ year: number; month: number }>>();
