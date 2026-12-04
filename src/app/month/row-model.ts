@@ -58,6 +58,8 @@ export interface RowEntry {
     postedOn: string;
     merchant: string;
     account: string;
+    /** Several same-day charges added together: "3 charges: $20.00 + $10.00 + $5.00". */
+    parts?: string;
   } | null;
 }
 

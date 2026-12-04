@@ -337,8 +337,8 @@ function EntryPanel({ row, onClose }: { row: RowEntry; onClose: () => void }) {
         {fromBank}
         {suggested ? (
           <p className="mb-3 text-xs text-muted">
-            From the bank: {suggested.merchant} · {suggested.account} · {shortDate(suggested.postedOn)}. Change anything before
-            confirming.
+            From the bank: {suggested.merchant} · {suggested.account} · {shortDate(suggested.postedOn)}
+            {suggested.parts ? ` · ${suggested.parts}` : ""}. Change anything before confirming.
           </p>
         ) : null}
         {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}

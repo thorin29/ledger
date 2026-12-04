@@ -72,7 +72,7 @@ export default async function MonthPage({
   const suggestions = new Map((review?.looksPaid ?? []).map((l) => [`${l.lineItemId}:${l.year}:${l.month}`, l]));
   const withSuggestion = (row: RowEntry): RowEntry => {
     const s = suggestions.get(`${row.lineItemId}:${row.year}:${row.month}`);
-    return s ? { ...row, suggestion: { txnId: s.txnId, amountCents: s.amountCents, postedOn: s.postedOn, merchant: s.merchant, account: s.account } } : row;
+    return s ? { ...row, suggestion: { txnId: s.txnId, amountCents: s.amountCents, postedOn: s.postedOn, merchant: s.merchant, account: s.account, ...(s.partIds?.length ? { parts: s.description } : {}) } } : row;
   };
 
   const today = todayIso();

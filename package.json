@@ -1,6 +1,6 @@
 {
   "name": "budget",
-  "version": "0.123.0",
+  "version": "0.123.1",
   "private": true,
   "scripts": {
     "dev": "next dev",

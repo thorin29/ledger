@@ -3,6 +3,13 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.123.1]
+
+### Fixed
+- **Confirming a several-charge payment on the Tracker ties every charge.** Confirmed from Review it
+  did, but from the Tracker only the largest charge was tied, leaving the others loose. The Tracker's
+  "From the bank" line also lists them ("3 charges: $20.00 + $10.00 + $5.00").
+
 ## [0.123.0]
 
 ### Added

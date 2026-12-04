@@ -65,7 +65,12 @@ export async function recordActualAction(
     );
     // Confirmed from a bank suggestion: link the two and remember the merchant for this bill.
     const txnId = str(form, "bankTransactionId");
-    if (txnId) await linkActual(str(form, "lineItemId"), year, month, txnId);
+    if (txnId) {
+      // A total of same-day charges brings its other charges along.
+      const { getReview } = await import("@/server/review");
+      const parts = (await getReview()).looksPaid.find((l) => l.txnId === txnId && l.lineItemId === str(form, "lineItemId"))?.partIds;
+      await linkActual(str(form, "lineItemId"), year, month, txnId, undefined, parts);
+    }
   });
 }
 
