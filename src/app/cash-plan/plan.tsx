@@ -159,6 +159,17 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
                             <b className="text-foreground">{exact(v.debt.targetCents)}/mo</b>
                           </p>
                         ) : null}
+                        {c.kind === "debt" && v.debt.balanceCents && v.debt.endsOn ? (() => {
+                          // What it takes after the payment typed here: the rest over the months left after this one.
+                          const paying = toCents(amounts[c.key] ?? "") ?? 0;
+                          const after = Math.max(0, v.debt.balanceCents - paying);
+                          const monthsAfter = Number(v.debt.endsOn.slice(0, 4)) * 12 + Number(v.debt.endsOn.slice(5, 7)) - (Number(v.today.slice(0, 4)) * 12 + Number(v.today.slice(5, 7)));
+                          return paying > 0 && monthsAfter > 0 ? (
+                            <p className="tnum text-xs">
+                              After {exact(paying)}: <b>{exact(Math.ceil(after / monthsAfter))}/mo</b> for the {monthsAfter} months after
+                            </p>
+                          ) : null;
+                        })() : null}
                       </div>
                       {rest <= 0 && c.paidCents > 0 && !(toCents(amounts[c.key] ?? "") ?? 0) ? <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">Paid ✓</span> : null}
                     </div>

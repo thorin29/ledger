@@ -3,6 +3,12 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.124.2]
+
+### Added
+- Cash Plan: the 0% card shows what it takes per month after the payment typed ("After $1,100.00:
+  $X/mo for the N months after").
+
 ## [0.124.1]
 
 ### Fixed
