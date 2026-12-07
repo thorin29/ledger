@@ -3,6 +3,19 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.124.0]
+
+### Added
+- **Cash Plan** (side menu, web). Checking now, then everything that comes out of checking and goes
+  in, by date, about 75 days out: bills at their usual amounts until paid, paychecks, each card's
+  payment, the 0% payment, and each card's next statement projected from the budgets — with the
+  balance after each line and the lowest point before each paycheck marked. Type what you'll pay each
+  card (Full or None to start) and every balance below updates; anything under $0 turns red, or under
+  the cushion when "Keep my cushion" is on. Tiles: checking now, cards paying now, bills before the
+  next paycheck, and the lowest point ahead (or how short, and when). Nothing is saved.
+- Payments projection: pay due in the last few days and not yet recorded is marked late (Cash Plan
+  leaves it out, as it's almost always already in checking).
+
 ## [0.123.2]
 
 ### Changed

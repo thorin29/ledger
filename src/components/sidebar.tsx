@@ -28,6 +28,12 @@ const MAIN: NavItem[] = [
     icon: "credit-card",
   },
   {
+    href: "/cash-plan",
+    label: "Cash Plan",
+    match: ["/cash-plan"],
+    icon: "chart-line",
+  },
+  {
     href: "/review",
     label: "Review",
     match: ["/review"],

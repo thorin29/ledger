@@ -143,6 +143,8 @@ export interface CashEvent {
   name: string;
   /** Set when the event is a payment choice: the page swaps in the amount and day picked. */
   key?: string;
+  /** Pay that was due in the last few days and isn't recorded yet: likely already in checking. */
+  late?: boolean;
 }
 
 export interface PeriodSummary {
@@ -306,7 +308,8 @@ async function statementCheck(
   };
 }
 
-export async function paymentsView(): Promise<PaymentsView> {
+/** [throughDays]: look at least this far ahead (Cash Plan looks a few paychecks out). */
+export async function paymentsView(opts: { throughDays?: number } = {}): Promise<PaymentsView> {
   const plan = await getMonthPlan();
   const today = plan.today;
   const env = await statementEnv(plan);
@@ -474,6 +477,7 @@ export async function paymentsView(): Promise<PaymentsView> {
     .map((s) => nextClose(s.lastClose));
   const horizon = [
     addDays(lastDue, 40),
+    addDays(today, opts.throughDays ?? 0),
     ...cycleEnds,
     monthEnd(today.slice(0, 7)),
   ]
@@ -541,6 +545,7 @@ export async function paymentsView(): Promise<PaymentsView> {
           cents: e.budgetedCents,
           kind: "pay",
           name: e.name,
+          late: true,
         });
       return;
     }
