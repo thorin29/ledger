@@ -173,22 +173,22 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
                       </div>
                       {rest <= 0 && c.paidCents > 0 && !(toCents(amounts[c.key] ?? "") ?? 0) ? <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">Paid ✓</span> : null}
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted">$</span>
-                      <input value={amounts[c.key] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [c.key]: e.target.value }))} inputMode="decimal" aria-label={`${c.name} amount`} className="tnum w-28 rounded-md border border-line bg-surface px-2 py-1 text-right text-sm font-semibold" />
-                      <input type="date" value={dates[c.key] ?? v.today} onChange={(e) => setDates((d) => ({ ...d, [c.key]: e.target.value || v.today }))} aria-label={`${c.name} date`} className="rounded-md border border-line bg-surface px-2 py-1 text-xs" />
-                      <span className="ml-auto flex gap-1.5">
+                      <input value={amounts[c.key] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [c.key]: e.target.value }))} inputMode="decimal" aria-label={`${c.name} amount`} className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-right text-sm font-semibold" />
+                      <input type="date" value={dates[c.key] ?? v.today} onChange={(e) => setDates((d) => ({ ...d, [c.key]: e.target.value || v.today }))} aria-label={`${c.name} date`} className="w-[8.5rem] rounded-md border border-line bg-surface px-2 py-1 text-xs" />
+                      <span className="ml-auto flex flex-wrap justify-end gap-1.5">
                         {rest > 0 ? (
-                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
                             {c.kind === "debt" ? "Planned" : "Full"}
                           </button>
                         ) : null}
                         {c.kind === "debt" && v.debt.targetCents ? (
-                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (v.debt.targetCents! / 100).toFixed(2) }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (v.debt.targetCents! / 100).toFixed(2) }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
                             Payoff pace
                           </button>
                         ) : null}
-                        <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: "0" }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                        <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: "0" }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
                           None
                         </button>
                       </span>
