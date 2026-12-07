@@ -79,6 +79,8 @@ const Op = z.discriminatedUnion("op", [
     /** Every month ("MONTHLY") or some months ("CUSTOM" with `months`). A paycheck tied to a payday shows only in months with that payday. */
     scheduleKind: z.enum(["MONTHLY", "CUSTOM"]).optional(),
     months: z.array(z.number().int().min(1).max(12)).min(1).max(12).optional(),
+    /** The day of the month it's due (or paid). */
+    dueDay: z.number().int().min(1).max(31).nullable().optional(),
   }),
   z.object({ op: z.literal("mergeBill"), fromId: id, intoId: id }),
   z.object({ op: z.literal("linkLoan"), lineItemId: id, bankAccountId: id }),
@@ -414,6 +416,7 @@ export async function previewChanges(
               ? "every month"
               : `months ${(op.months ?? []).join(", ")}`
             : null,
+          op.dueDay !== undefined ? (op.dueDay === null ? "no due day" : `due on the ${op.dueDay}${[11, 12, 13].includes(op.dueDay % 100) ? "th" : (["th", "st", "nd", "rd"][op.dueDay % 10] ?? "th")}`) : null,
         ].filter(Boolean);
         if (op.paidFromId) need(account.has(op.paidFromId), "Account");
         if (op.chargedToId) need(account.has(op.chargedToId), "Card");
@@ -696,6 +699,7 @@ export async function applyChanges(
             "endMonth",
             "paidFromId",
             "chargedToId",
+            "dueDay",
           ] as const)
             if (op[k] !== undefined) data[k] = op[k];
           if (op.scheduleKind === "MONTHLY")

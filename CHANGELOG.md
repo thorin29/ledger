@@ -3,6 +3,11 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.124.3]
+
+### Added
+- Changes files: `setBill` can set a bill's due day (`dueDay`).
+
 ## [0.124.2]
 
 ### Added
