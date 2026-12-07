@@ -334,8 +334,9 @@ async function buildMonthPlan(y: number, m: number): Promise<MonthPlanView> {
   const paidDebt = debtEntries.filter((e) => e.actualCents !== null).reduce((s, e) => s + (e.actualCents ?? 0), 0);
   const plannedDebt = debtEntries.filter((e) => !e.skipped).reduce((s, e) => s + e.budgetedCents, 0);
   const endsOn = trackers.length ? trackers.map((t) => t.endsOn).sort()[0] : null;
-  // Payments left before the offer ends, counting from next month.
-  const monthsToEnd = endsOn ? Math.max(1, Number(endsOn.slice(0, 4)) * 12 + Number(endsOn.slice(5, 7)) - nowN) : null;
+  // Payments left before the offer ends: from next month, plus this month's while it isn't paid yet
+  // (today's balance doesn't have it taken off).
+  const monthsToEnd = endsOn ? Math.max(1, Number(endsOn.slice(0, 4)) * 12 + Number(endsOn.slice(5, 7)) - nowN + (paidDebt > 0 ? 0 : 1)) : null;
   const targetCents = balance !== null && balance > 0 && monthsToEnd ? Math.ceil(balance / monthsToEnd) : null;
   let debtSource: MonthPlanView["debt"]["source"] = "none";
   let debtCents = 0;

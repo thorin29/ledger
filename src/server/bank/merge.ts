@@ -86,8 +86,12 @@ export async function mergeBankAccounts(fromId: string, intoId: string): Promise
 /** The old row stays and takes the new one's feed id; anything tied to the new row moves to it. */
 async function absorb(dup: Txn, keep: Txn): Promise<void> {
   const keepHasActual = await prisma.actualEntry.findUnique({ where: { bankTransactionId: keep.id }, select: { id: true } });
-  if (keepHasActual) await prisma.actualEntry.updateMany({ where: { bankTransactionId: dup.id }, data: { bankTransactionId: null } });
-  else await prisma.actualEntry.updateMany({ where: { bankTransactionId: dup.id }, data: { bankTransactionId: keep.id } });
+  if (keepHasActual) {
+    // The same charge already paid a bill: a payment Ledger recorded from the copy (another month's,
+    // say) never happened, so it goes; one recorded by hand stays, just untied.
+    await prisma.actualEntry.deleteMany({ where: { bankTransactionId: dup.id, source: "auto" } });
+    await prisma.actualEntry.updateMany({ where: { bankTransactionId: dup.id }, data: { bankTransactionId: null } });
+  } else await prisma.actualEntry.updateMany({ where: { bankTransactionId: dup.id }, data: { bankTransactionId: keep.id } });
   const parts = (await prisma.actualEntry.findMany({ where: { partIds: { has: dup.id } }, select: { id: true, partIds: true } })) as Array<{ id: string; partIds: string[] }>;
   for (const p of parts) await prisma.actualEntry.update({ where: { id: p.id }, data: { partIds: p.partIds.map((x) => (x === dup.id ? keep.id : x)) } });
   await prisma.owedLink.updateMany({ where: { paybackId: dup.id }, data: { paybackId: keep.id } });

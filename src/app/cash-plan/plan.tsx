@@ -63,7 +63,7 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
 
   const nextPay = rows.find((r) => r.kind === "pay" && r.date > v.today) ?? rows.find((r) => r.kind === "pay");
   const billsBeforePay = rows.filter((r) => r.kind !== "pay" && !r.editable && (!nextPay || r.date < nextPay.date)).reduce((t, r) => t - r.cents, 0);
-  const payingNow = now.reduce((t, c) => t + (toCents(amounts[c.key] ?? "") ?? 0) * (c.kind === "card" ? 1 : 0), 0);
+  const payingNow = now.reduce((t, c) => t + (toCents(amounts[c.key] ?? "") ?? 0), 0);
   const lowest = rows.reduce<Row | null>((m, r) => (!m || r.balance < m.balance ? r : m), null);
   const firstShort = rows.find((r) => r.balance < floor);
   const headroom = lowest ? lowest.balance - floor : null;
@@ -82,9 +82,9 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
           </div>
         </div>
         <div className={tile}>
-          <p className={label}>Cards paying now</p>
+          <p className={label}>Card payments</p>
           <p className="tnum mt-1 text-2xl font-extrabold">{exact(payingNow)}</p>
-          <p className="mt-1 text-xs text-muted">From the amounts below</p>
+          <p className="mt-1 text-xs text-muted">All cards, 0% included</p>
         </div>
         <div className={tile}>
           <p className={label}>Bills before {nextPay ? `${short(nextPay.date)} pay` : "the next paycheck"}</p>
@@ -153,6 +153,12 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
                           {c.kind === "debt" ? `0% payment ${exact(c.fullCents)}` : `Statement ${exact(c.fullCents)}`} · due {short(c.dueOn)}
                           {c.paidCents > 0 ? ` · paid ${exact(c.paidCents)}` : ""}
                         </p>
+                        {c.kind === "debt" && v.debt.targetCents && v.debt.endsOn ? (
+                          <p className="tnum text-xs text-muted">
+                            Balance {exact(v.debt.balanceCents ?? 0)} · clears by {new Date(`${v.debt.endsOn}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} at{" "}
+                            <b className="text-foreground">{exact(v.debt.targetCents)}/mo</b>
+                          </p>
+                        ) : null}
                       </div>
                       {rest <= 0 && c.paidCents > 0 && !(toCents(amounts[c.key] ?? "") ?? 0) ? <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">Paid ✓</span> : null}
                     </div>
@@ -164,6 +170,11 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
                         {rest > 0 ? (
                           <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
                             {c.kind === "debt" ? "Planned" : "Full"}
+                          </button>
+                        ) : null}
+                        {c.kind === "debt" && v.debt.targetCents ? (
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (v.debt.targetCents! / 100).toFixed(2) }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                            Payoff pace
                           </button>
                         ) : null}
                         <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: "0" }))} className="rounded-md border border-line px-2 py-0.5 text-xs font-semibold">

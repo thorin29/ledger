@@ -173,6 +173,8 @@ export interface PaymentsView {
   /** The last six periods, by "month" or by a card planned by cycle (its statements): in, out by kind, and the plan. */
   cycles: Record<string, CycleBar[]>;
   changes: BudgetChange[];
+  /** The 0% balance: what's owed, when the offer ends, and the monthly payment that clears it by then. */
+  debt: { balanceCents: number | null; endsOn: string | null; targetCents: number | null };
 }
 
 export interface CycleBar {
@@ -805,6 +807,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
     periods: filled,
     cycles,
     changes: await budgetChanges(env).catch(() => []),
+    debt: { balanceCents: plan.debt.balanceCents, endsOn: plan.debt.endsOn, targetCents: plan.debt.targetCents },
   };
 }
 

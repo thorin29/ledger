@@ -3,6 +3,17 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.124.1]
+
+### Fixed
+- **Merging a reconnected bank's accounts removes payments recorded from the copies.** When the same
+  charge already paid a bill, a payment Ledger recorded automatically from its copy (the next month's
+  bill, say) is removed; one entered by hand is kept and untied.
+- **The 0% payoff pace counts this month's payment while it isn't made yet**, so it no longer comes
+  out a month short (higher than needed).
+- Cash Plan: "Card payments" counts the 0% payment too; the 0% card shows its balance, the date it
+  clears by and the monthly payment that does it, with a "Payoff pace" button.
+
 ## [0.124.0]
 
 ### Added
