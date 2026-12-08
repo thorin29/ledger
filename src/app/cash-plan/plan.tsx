@@ -9,6 +9,8 @@
 
 import { useMemo, useState } from "react";
 import type { CashEvent, PaymentChoice, PaymentsView } from "@/server/payments";
+import type { SetAsideView } from "@/server/set-aside";
+import { SetAsideList } from "@/components/set-aside-list";
 
 const exact = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -19,7 +21,8 @@ const toCents = (s: string) => {
 
 type Row = CashEvent & { balance: number; low?: boolean; editable?: string };
 
-export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: number }) {
+export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView; cushionCents: number; setAsides?: SetAsideView[] }) {
+  const heldCents = setAsides.reduce((t, s) => t + s.leftCents, 0);
   // What can be paid now: each card's last statement, and the 0% card's payment.
   const now = useMemo(() => v.choices.filter((c) => c.cycle === "closed" || c.kind === "debt"), [v.choices]);
   const left = (c: PaymentChoice) => Math.max(0, c.fullCents - c.paidCents);
@@ -46,6 +49,8 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
     // A paycheck lands before that day's bills, except one still expected today (it may not come in time).
     const order = (e: CashEvent) => (e.kind === "pay" ? (e.date > v.today ? 0 : 2) : 1);
     list.sort((a, b) => a.date.localeCompare(b.date) || order(a) - order(b) || a.cents - b.cents);
+    // Money set aside stays in checking but isn't free for anything else.
+    if (heldCents > 0) list.unshift({ date: v.today, cents: -heldCents, kind: "bill", name: `Set aside · ${setAsides.filter((s) => s.leftCents > 0).map((s) => s.name).join(", ")}`, editable: "held" });
     let bal = checking;
     const out: Row[] = list.map((e) => ({ ...e, balance: (bal += e.cents) }));
     // The lowest point before each paycheck (and before the end).
@@ -59,7 +64,7 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
       }
     }
     return out;
-  }, [checking, now, v.events, v.today, amounts, dates]);
+  }, [checking, now, v.events, v.today, amounts, dates, heldCents, setAsides]);
 
   const nextPay = rows.find((r) => r.kind === "pay" && r.date > v.today) ?? rows.find((r) => r.kind === "pay");
   const billsBeforePay = rows.filter((r) => r.kind !== "pay" && !r.editable && (!nextPay || r.date < nextPay.date)).reduce((t, r) => t - r.cents, 0);
@@ -82,9 +87,9 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
           </div>
         </div>
         <div className={tile}>
-          <p className={label}>Card payments</p>
-          <p className="tnum mt-1 text-2xl font-extrabold">{exact(payingNow)}</p>
-          <p className="mt-1 text-xs text-muted">All cards, 0% included</p>
+          <p className={label}>{heldCents ? "Set aside · card payments" : "Card payments"}</p>
+          <p className="tnum mt-1 text-2xl font-extrabold">{heldCents ? `${exact(heldCents)} · ${exact(payingNow)}` : exact(payingNow)}</p>
+          <p className="mt-1 text-xs text-muted">{heldCents ? "Held back · all cards, 0% included" : "All cards, 0% included"}</p>
         </div>
         <div className={tile}>
           <p className={label}>Bills before {nextPay ? `${short(nextPay.date)} pay` : "the next paycheck"}</p>
@@ -139,6 +144,7 @@ export function CashPlan({ v, cushionCents }: { v: PaymentsView; cushionCents: n
         </div>
 
         <div className="space-y-4 lg:w-[26rem]">
+          <SetAsideList items={setAsides} />
           <div className="rounded-2xl border border-line bg-surface p-4">
             <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">Cards</h2>
             <ul className="divide-y divide-dashed divide-line">

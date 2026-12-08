@@ -10,6 +10,8 @@ export interface Category {
   active: boolean;
   sortOrder: number;
   managedForOthers: boolean;
+  /** Holds money set aside for something (src/server/set-aside.ts). */
+  setAside: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +48,7 @@ const toCategory = (row: Row): Category => ({
   active: row.active,
   sortOrder: row.sortOrder,
   managedForOthers: row.managedForOthers,
+  setAside: (row as { setAside?: boolean }).setAside ?? false,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });

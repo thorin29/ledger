@@ -38,7 +38,7 @@ export default async function AccountsSettings({ searchParams }: { searchParams:
   if (configuredKey()) await applyTypeGuesses();
   const [accounts, connection, ledger, cushion, plan, cycleCards, people] = await Promise.all([
     listBankAccounts(), getConnection(), listAccounts({ includeInactive: true }), cushionSetting(), getMonthPlan().catch(() => null), cyclePlanCards(),
-    prisma.category.findMany({ where: { managedForOthers: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<Array<{ id: string; name: string }>>,
+    prisma.category.findMany({ where: { managedForOthers: true, setAside: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }) as Promise<Array<{ id: string; name: string }>>,
   ]);
   const debt = { cents: plan?.debt.cents ?? 0, automatic: (plan?.debt.source ?? "auto") !== "set", targetCents: plan?.debt.targetCents ?? null, shortCents: plan?.debt.shortCents ?? 0 };
   const typed = ledger.filter((a) => a.origin !== "bank");

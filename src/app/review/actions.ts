@@ -237,3 +237,29 @@ export async function recentChargesAction(): Promise<Array<{ id: string; label: 
   const { recentCharges } = await import("@/server/bill-switch");
   return recentCharges();
 }
+
+/** Sets money aside (from a deposit when txnId is given). Amount in dollars. */
+export async function createSetAsideAction(name: string, amount: string, txnId?: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const cents = Math.round(Number(String(amount).replace(/[$,\s]/g, "")) * 100);
+    const { createSetAside } = await import("@/server/set-aside");
+    await createSetAside({ name, cents, txnId });
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function closeSetAsideAction(id: string): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { closeSetAside } = await import("@/server/set-aside");
+    await closeSetAside(String(id));
+    done();
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}

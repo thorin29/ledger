@@ -1,6 +1,8 @@
 import { cardOverview } from "@/server/card-payments";
 import { CardDeck, CardTable, type DeckCard } from "../../card-deck";
 import Link from "next/link";
+import { listSetAsides } from "@/server/set-aside";
+import { SetAsideList } from "@/components/set-aside-list";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getTrackerMonth } from "@/server/tracker-month";
@@ -51,6 +53,7 @@ export default async function MonthPage({
   const accountCount = await prisma.account.count();
   if (accountCount === 0) return <Welcome />;
 
+  const setAsides = await listSetAsides().catch(() => []);
   const [view, projection, review, plan] = await Promise.all([
     getTrackerMonth(year, month),
     getProjection().catch(() => null),
@@ -362,6 +365,7 @@ export default async function MonthPage({
           </div>
 
           <aside className="space-y-4 xl:sticky xl:top-7">
+            {setAsides.length ? <SetAsideList items={setAsides} canAdd={false} /> : null}
             <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-base font-bold">Next {projection?.horizonDays ?? 45} days</h2>

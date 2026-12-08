@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { CategoryCell } from "./category-cell";
 import { SplitRow } from "./split-row";
 import { OwedCell } from "./owed-cell";
+import { SetAsideCell } from "./set-aside-cell";
 import { isAmazonCharge as isAmazon } from "@/lib/amazon-orders";
 import { Card, EmptyState, Pill, Select, TextInput, buttonClass } from "@/components/ui";
 
@@ -57,7 +58,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const page = Math.min(pages, Math.max(1, Number(sp.p) || 1));
   const shown = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const options = categories.map((c) => ({ id: c.id, name: c.name, managedForOthers: c.managedForOthers }));
-  const people = categories.filter((c) => c.managedForOthers).map((c) => ({ id: c.id, name: c.name }));
+  const setAsideCats = new Set(categories.filter((c) => c.setAside).map((c) => c.id));
+  const people = categories.filter((c) => c.managedForOthers && !setAsideCats.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
   const counts = { none: all.filter((r) => r.kind === "NORMAL" && r.amountCents < 0 && (r.splits.length ? r.splits.some((p) => !p.categoryId) : !r.categoryId)).length };
   const href = (over: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
@@ -184,6 +186,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                           <td className="w-56 pr-3">
                             {r.kind === "NORMAL" || r.kind === "TRANSFER" || r.categorySource === "person" ? (
                               <CategoryCell txn={{ id: r.id, merchant: r.merchant, categoryId: r.categoryId, categorySource: r.categorySource, peer: r.peer, transfer: r.kind === "TRANSFER" }} categories={options} />
+                            ) : null}
+                            {(r.kind === "NORMAL" || r.kind === "TRANSFER") && r.amountCents > 0 && !r.pending && !r.person && !people.some((p) => p.id === r.categoryId) && !setAsideCats.has(r.categoryId ?? "") ? (
+                              <SetAsideCell txnId={r.id} totalCents={r.amountCents} />
                             ) : null}
                             {r.kind === "NORMAL" && r.amountCents < 0 && !r.pending && !isAmazon(r) && !people.some((p) => p.id === r.categoryId) ? (
                               <OwedCell key={`${r.id}-${r.owed?.personId ?? ""}-${r.owed?.cents ?? 0}`} txnId={r.id} totalCents={-r.amountCents} owed={r.owed} people={people} />

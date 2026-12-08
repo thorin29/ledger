@@ -22,7 +22,7 @@ export interface Person {
 /** Everyone with a "for others" category. */
 export async function people(): Promise<Person[]> {
   return (await prisma.category.findMany({
-    where: { managedForOthers: true, active: true },
+    where: { managedForOthers: true, active: true, setAside: false },
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   })) as Person[];

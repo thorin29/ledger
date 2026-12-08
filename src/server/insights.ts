@@ -225,7 +225,7 @@ async function buildInsights(year: number, month: number, monthsBack = 12, withL
     .map(({ c }) => c);
 
   // Money managed for others: all-time balance per category.
-  const managedCats = (await prisma.category.findMany({ where: { managedForOthers: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })) as Array<{ id: string; name: string }>;
+  const managedCats = (await prisma.category.findMany({ where: { managedForOthers: true, setAside: false }, select: { id: true, name: true }, orderBy: { name: "asc" } })) as Array<{ id: string; name: string }>;
   const managed: ManagedLedger[] = [];
   for (const c of managedCats) {
     const sum = (await prisma.bankTransaction.aggregate({

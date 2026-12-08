@@ -3,6 +3,19 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.125.0]
+
+### Added
+- Set Aside: money that came in for something specific (an insurance payout for a repair, a
+  refund for a trip) can be held back. On Transactions, hover a deposit and choose "Set aside",
+  name it and enter the amount. It gets its own category, named after it and left out of budgets
+  and income; put the charges paid from it in that category and they come off what's left.
+- Cash Plan holds what's left of each set-aside out of the money for the cards (a "Set aside"
+  row at the top and in the tile), and lists them with what's been spent. "Done" releases
+  whatever is left. Money can also be set aside by hand there.
+- Tracker: open set-asides show in the side column.
+- Migration 0034 (`Category.setAside`, `SetAside` table).
+
 ## [0.124.4]
 
 ### Fixed
