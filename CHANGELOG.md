@@ -3,6 +3,14 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.125.1]
+
+### Fixed
+- Tracker: once a card's next statement closes, this month's payment line still uses the statement
+  it's for (rebuilt from the balance) instead of the line's usual amount. A statement with nothing
+  due no longer shows "$25.00 was due" when nothing was owed.
+- Coming Up and the bills-left count skip card payments with nothing due.
+
 ## [0.125.0]
 
 ### Added

@@ -220,18 +220,35 @@ export function windowClosing(close: string, closeDay: number): { from: string; 
 type Status = { id: string; lastClose: string; statementCents: number; newChargesCents: number; promoEndsOn: string | null };
 
 /**
+ * What card [cardId] owed when the statement closing on [close] closed: the balance now, less
+ * everything that posted after it.
+ */
+async function owedAtClose(cardId: string, close: string): Promise<number | null> {
+  const card = (await prisma.bankAccount.findUnique({ where: { id: cardId }, select: { balance: true } })) as { balance: { toString(): string } | null } | null;
+  if (!card?.balance) return null;
+  const after = (await prisma.bankTransaction.findMany({
+    where: { accountId: cardId, postedOn: { gt: new Date(`${close}T00:00:00Z`) }, pending: false },
+    select: { amount: true },
+  })) as Array<{ amount: { toString(): string } }>;
+  return Math.max(0, -toCents(card.balance) + after.reduce((t, a) => t + toCents(a.amount), 0));
+}
+
+/**
  * The statement of card [st] due in [ym]: the one that closed the month before. Closed: its
- * amount. Still open or to come: its plan, or what's on it when that's more. Null for a statement
- * before the last one.
+ * amount (the one before the last rebuilt from the balance, so a statement that closes before the
+ * last one's due month ends doesn't fall back to the line's usual amount). Still open or to come:
+ * its plan, or what's on it when that's more. Null for older statements.
  */
 export async function statementDueIn(env: Env, st: Status, closeDay: number, ym: string): Promise<number | null> {
   const closeYm = addMonth(`${ym}-01`, -1).slice(0, 7);
   const last = Number(monthEnd(closeYm).slice(8, 10));
   const close = `${closeYm}-${String(Math.min(closeDay, last)).padStart(2, "0")}`;
-  if (close < st.lastClose) return null;
+  const previous = addDays(windowClosing(st.lastClose, closeDay).from, -1);
+  if (close < previous) return null;
   // A payment set on the Payments page wins.
   const set = (await plannedPayments())[paymentKey.card(st.id, close)];
   if (set) return set.cents;
+  if (close === previous && close !== st.lastClose) return owedAtClose(st.id, close);
   if (close === st.lastClose) return st.statementCents;
   const w = windowClosing(close, closeDay);
   const planned = await planCycle(env, st.id, w.from, w.to);

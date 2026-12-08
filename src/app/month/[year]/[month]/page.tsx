@@ -129,7 +129,7 @@ export default async function MonthPage({
   );
   const cardPayments = cardLines.map((row) => ({ row, bankId: row.paysCardId ? (bankOfAccount.get(row.paysCardId) ?? null) : null }));
   const billRows = [...carried, ...halves[0], ...halves[1]];
-  const unpaidBills = billRows.filter((r) => r.actualCents === null);
+  const unpaidBills = billRows.filter((r) => r.actualCents === null && (r.budgetedCents > 0 || !isCardLine(r)));
 
   const hasItems = allRows.length > 0;
 
