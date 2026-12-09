@@ -3,6 +3,22 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.126.0]
+
+### Changed
+- Tracker: "Add amount" is now an **Update** button (it records a payment, marks unpaid, moves a
+  month, skips a month, changes the budget or the company). Paid rows show the amount with a
+  pencil. The Cards table's "Paid this month" cell has the same Update button.
+- "Looks paid · … · Confirm" is now the green text with its own Confirm button.
+- Pills are for status only. Buttons that looked like pills or dashed boxes are now real buttons,
+  from one shared small-button style: Transactions "Owed · …", Insights setup "Set budgets", Owed to
+  You "Show" for paid-up people, Mark paid / Add / Link, Review's Switched Company buttons, Cash
+  Plan's Full / Payoff pace / None, set-aside buttons and the account merge button.
+- Cash Plan: the card payments tile shows the set-aside amount on its second line.
+
+### Added
+- Tracker: the dots under the card stack jump straight to that card.
+
 ## [0.125.1]
 
 ### Fixed

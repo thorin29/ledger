@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { addPersonAction, setOwedAction } from "./actions";
+import { smallButtonClass } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 export interface PersonOption {
   id: string;
@@ -45,8 +47,9 @@ export function OwedCell({ txnId, totalCents, owed, people }: { txnId: string; t
     return (
       <span className="flex flex-col items-end">
         {owed ? (
-          <button type="button" onClick={() => setOpen(true)} className="whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
+          <button type="button" onClick={() => setOpen(true)} className={smallButtonClass("quiet", "!px-2 !py-0.5 text-[11px]")}>
             Owed · {owed.personName} {money(owed.cents)}
+            <Icon name="caret-down" size={11} className="text-muted" />
           </button>
         ) : (
           <button type="button" onClick={() => setOpen(true)} className="whitespace-nowrap text-[11px] font-semibold text-accent-text opacity-0 hover:underline focus:opacity-100 group-hover:opacity-100">

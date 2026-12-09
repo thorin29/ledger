@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import type { CashEvent, PaymentChoice, PaymentsView } from "@/server/payments";
 import type { SetAsideView } from "@/server/set-aside";
 import { SetAsideList } from "@/components/set-aside-list";
+import { smallButtonClass } from "@/components/ui";
 
 const exact = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -87,9 +88,9 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
           </div>
         </div>
         <div className={tile}>
-          <p className={label}>{heldCents ? "Set aside · card payments" : "Card payments"}</p>
-          <p className="tnum mt-1 text-2xl font-extrabold">{heldCents ? `${exact(heldCents)} · ${exact(payingNow)}` : exact(payingNow)}</p>
-          <p className="mt-1 text-xs text-muted">{heldCents ? "Held back · all cards, 0% included" : "All cards, 0% included"}</p>
+          <p className={label}>Card payments</p>
+          <p className="tnum mt-1 text-2xl font-extrabold">{exact(payingNow)}</p>
+          <p className="mt-1 text-xs text-muted">All cards, 0% included{heldCents ? ` · ${exact(heldCents)} set aside` : ""}</p>
         </div>
         <div className={tile}>
           <p className={label}>Bills before {nextPay ? `${short(nextPay.date)} pay` : "the next paycheck"}</p>
@@ -185,16 +186,16 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                       <input type="date" value={dates[c.key] ?? v.today} onChange={(e) => setDates((d) => ({ ...d, [c.key]: e.target.value || v.today }))} aria-label={`${c.name} date`} className="w-[8.5rem] rounded-md border border-line bg-surface px-2 py-1 text-xs" />
                       <span className="ml-auto flex flex-wrap justify-end gap-1.5">
                         {rest > 0 ? (
-                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className={smallButtonClass("quiet", "!px-2 !py-0.5")}>
                             {c.kind === "debt" ? "Planned" : "Full"}
                           </button>
                         ) : null}
                         {c.kind === "debt" && v.debt.targetCents ? (
-                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (v.debt.targetCents! / 100).toFixed(2) }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (v.debt.targetCents! / 100).toFixed(2) }))} className={smallButtonClass("quiet", "!px-2 !py-0.5")}>
                             Payoff pace
                           </button>
                         ) : null}
-                        <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: "0" }))} className="whitespace-nowrap rounded-md border border-line px-2 py-0.5 text-xs font-semibold">
+                        <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: "0" }))} className={smallButtonClass("quiet", "!px-2 !py-0.5")}>
                           None
                         </button>
                       </span>

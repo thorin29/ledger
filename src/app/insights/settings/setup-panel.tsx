@@ -10,6 +10,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { smallButtonClass } from "@/components/ui";
 import {
   addPastHomeValueAction,
   clearHomeKeyAction,
@@ -296,9 +297,12 @@ function TopBar({ debt, cushionCents, ungrouped, onUnsorted, only }: { debt: { c
       ) : null}
       {pending ? <span className="text-xs text-muted">Saving…</span> : <Note state={state} />}
       {ungrouped ? (
-        <button type="button" onClick={onUnsorted} className="ml-auto rounded-full bg-warn-soft px-3 py-1 text-xs font-semibold text-warn underline decoration-dotted underline-offset-2 hover:decoration-solid">
-          {ungrouped} categor{ungrouped === 1 ? "y needs" : "ies need"} a budget: see {ungrouped === 1 ? "it" : "them"} →
-        </button>
+        <span className="ml-auto flex items-center gap-2 text-xs font-semibold text-warn">
+          {ungrouped} categor{ungrouped === 1 ? "y needs" : "ies need"} a budget
+          <button type="button" onClick={onUnsorted} className={smallButtonClass("quiet")}>
+            Set budgets
+          </button>
+        </span>
       ) : null}
     </div>
   );

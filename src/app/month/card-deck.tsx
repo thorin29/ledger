@@ -18,6 +18,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import type { RowEntry } from "./row-model";
 import { EntryRow } from "./rows";
+import { smallButtonClass } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { cardColor, faceName } from "@/lib/card-colors";
 
 export interface DeckCard {
@@ -160,6 +162,21 @@ export function CardDeck({ cards, summary }: { cards: DeckCard[]; summary: DeckS
     }, 30);
   }, [busy, total]);
 
+  /** Straight to card [i]: the front card slides out and [i] comes up with the rest in order behind it. */
+  const jumpTo = useCallback(
+    (i: number) => {
+      if (busy || i === order[0]) return;
+      setDirection(1);
+      setPhase("out");
+      setTimeout(() => {
+        setOrder(Array.from({ length: total }, (_, k) => (i + k) % total));
+        setPhase("in");
+        setTimeout(() => setPhase("rest"), 380);
+      }, 230);
+    },
+    [busy, order, total],
+  );
+
   const front = order[0];
   const behind = Math.min(total - 1, 3);
 
@@ -218,9 +235,18 @@ export function CardDeck({ cards, summary }: { cards: DeckCard[]; summary: DeckS
           );
         })}
       </div>
-      <div className="flex items-center justify-center gap-1.5" aria-hidden>
+      <div className="flex items-center justify-center">
         {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === front ? "w-4 bg-accent" : "w-1.5 bg-line-strong"}`} />
+          <button
+            key={i}
+            type="button"
+            onClick={() => jumpTo(i)}
+            aria-label={i === 0 ? "Summary" : cards[i - 1].name}
+            aria-current={i === front}
+            className="group flex h-5 items-center px-[3px]"
+          >
+            <span className={`h-1.5 rounded-full transition-all duration-300 ${i === front ? "w-4 bg-accent" : "w-1.5 bg-line-strong group-hover:bg-muted"}`} />
+          </button>
         ))}
       </div>
     </div>
@@ -386,9 +412,19 @@ export function CardTable({ cards, payments }: { cards: DeckCard[]; payments: Ca
                   ) : null}
                   <td className="tnum border-l border-line px-3 py-3 text-right">
                     {lines.length ? (
-                      <button type="button" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen} title="Details" className="w-full text-right">
+                      <>
                         <PaidCell lines={lines} />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setOpen(isOpen ? null : c.id)}
+                          aria-expanded={isOpen}
+                          aria-label={`Update ${c.name}`}
+                          className={smallButtonClass("quiet", `mt-1.5 ${isOpen ? "ring-2 ring-accent/40" : ""}`)}
+                        >
+                          <Icon name="pencil-simple" size={12} />
+                          Update
+                        </button>
+                      </>
                     ) : (
                       <PaidCell lines={lines} />
                     )}

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { SetAsideView } from "@/server/set-aside";
 import { closeSetAsideAction, createSetAsideAction } from "@/app/review/actions";
+import { smallButtonClass } from "@/components/ui";
 
 const exact = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -45,7 +46,7 @@ export function SetAsideList({ items, canAdd = true }: { items: SetAsideView[]; 
               {s.spentCents ? ` · ${exact(s.spentCents)} spent` : ""}
               {s.charges.length ? ` (${s.charges.map((c) => `${c.merchant} ${exact(c.cents)}`).join(", ")})` : ""}
             </p>
-            <button type="button" disabled={busy} onClick={() => run(() => closeSetAsideAction(s.id))} className="mt-1.5 whitespace-nowrap rounded-md border border-line px-2.5 py-1 text-xs font-semibold">
+            <button type="button" disabled={busy} onClick={() => run(() => closeSetAsideAction(s.id))} className={smallButtonClass("quiet", "mt-1.5")}>
               Done{s.leftCents ? `: release ${exact(s.leftCents)}` : ""}
             </button>
           </li>
@@ -56,14 +57,16 @@ export function SetAsideList({ items, canAdd = true }: { items: SetAsideView[]; 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3 text-sm">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="What it's for" maxLength={40} aria-label="What it's for" className="w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
             <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$ amount" inputMode="decimal" aria-label="Amount" className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-xs" />
-            <button type="button" disabled={busy || !name.trim() || !amount} onClick={() => run(() => createSetAsideAction(name, amount), () => { setAdding(false); setName(""); setAmount(""); })} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
+            <button type="button" disabled={busy || !name.trim() || !amount} onClick={() => run(() => createSetAsideAction(name, amount), () => { setAdding(false); setName(""); setAmount(""); })} className={smallButtonClass("primary")}>
               Set aside
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className={`${items.length ? "mt-3 border-t border-dashed border-line pt-3" : ""} block w-full text-left text-xs font-semibold text-muted hover:text-foreground`}>
-            + Set money aside by hand
-          </button>
+          <div className={items.length ? "mt-3 border-t border-line pt-3" : ""}>
+            <button type="button" onClick={() => setAdding(true)} className={smallButtonClass("quiet")}>
+              + Set money aside
+            </button>
+          </div>
         )
       ) : null}
       {note ? <p className="mt-2 text-xs text-warn">{note}</p> : null}

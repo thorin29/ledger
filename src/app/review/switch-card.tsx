@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { SwitchSuggestion } from "@/server/bill-switch";
 import { confirmSwitchAction, dismissSwitchAction } from "./actions";
 import { changeUsualAmountAction } from "@/app/line-items/actions";
+import { smallButtonClass } from "@/components/ui";
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -40,13 +41,13 @@ export function SwitchCard({ item }: { item: SwitchSuggestion }) {
       </div>
       {step === "ask" ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => run(() => confirmSwitchAction(item.lineItemId, item.year, item.month, item.txnId, "switch"), differs ? "amount" : "done")} className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent">
+          <button type="button" disabled={busy} onClick={() => run(() => confirmSwitchAction(item.lineItemId, item.year, item.month, item.txnId, "switch"), differs ? "amount" : "done")} className={smallButtonClass("primary")}>
             Yes, switched
           </button>
-          <button type="button" disabled={busy} onClick={() => run(() => confirmSwitchAction(item.lineItemId, item.year, item.month, item.txnId, "once"), "done")} className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold">
+          <button type="button" disabled={busy} onClick={() => run(() => confirmSwitchAction(item.lineItemId, item.year, item.month, item.txnId, "once"), "done")} className={smallButtonClass("quiet")}>
             This month only
           </button>
-          <button type="button" disabled={busy} onClick={() => run(() => dismissSwitchAction(item.lineItemId, item.txnId), "done")} className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold">
+          <button type="button" disabled={busy} onClick={() => run(() => dismissSwitchAction(item.lineItemId, item.txnId), "done")} className={smallButtonClass("quiet")}>
             Not this
           </button>
         </div>
@@ -55,10 +56,10 @@ export function SwitchCard({ item }: { item: SwitchSuggestion }) {
           <span>
             New usual amount: <b>{money(item.cents)}</b> from {monthName(item.year, item.month)}
           </span>
-          <button type="button" disabled={busy} onClick={() => run(async () => { const r = await changeUsualAmountAction(item.lineItemId, item.cents, from, false, false); return { ok: r.ok, message: "message" in r ? String(r.message ?? "") : undefined }; }, "done")} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
+          <button type="button" disabled={busy} onClick={() => run(async () => { const r = await changeUsualAmountAction(item.lineItemId, item.cents, from, false, false); return { ok: r.ok, message: "message" in r ? String(r.message ?? "") : undefined }; }, "done")} className={smallButtonClass("primary")}>
             Use it
           </button>
-          <button type="button" disabled={busy} onClick={() => setStep("done")} className="rounded-md border border-line px-2.5 py-1 text-xs font-semibold">
+          <button type="button" disabled={busy} onClick={() => setStep("done")} className={smallButtonClass("quiet")}>
             Keep {money(item.budgetedCents)}
           </button>
         </div>

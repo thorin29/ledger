@@ -11,6 +11,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CARD_COLORS, cardColor, isCustomColor } from "@/lib/card-colors";
 import { mergeBankAccountAction, saveAccountAction, setAccountOwnerAction, type AccountEdit } from "../bank-actions";
+import { smallButtonClass } from "@/components/ui";
 
 let dirty = false;
 
@@ -202,7 +203,7 @@ export function AccountEditor({
                 if (r.ok) router.push(`/settings/accounts?edit=${o.id}`);
               })
             }
-            className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-on-accent"
+            className={smallButtonClass("primary")}
           >
             Merge into the older one
           </button>

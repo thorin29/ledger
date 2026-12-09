@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { OwedPerson } from "@/server/owed";
 import type { RegularPaymentView } from "@/server/people-accounts";
 import { addRegularPaymentAction, approvePaybackAction, dismissPaybackAction, markPaidAction, removeRegularPaymentAction, unlinkPaybackAction, unmarkPaidAction } from "../review/actions";
+import { smallButtonClass } from "@/components/ui";
 
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -77,7 +78,7 @@ export function PersonCard({
             type="button"
             disabled={busy || !regAmount || !regCategory}
             onClick={() => run(() => addRegularPaymentAction(person.id, regAmount, regCategory), () => { setRegAmount(""); setRegCategory(""); })}
-            className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold"
+            className={smallButtonClass("quiet")}
           >
             Add
           </button>
@@ -140,7 +141,7 @@ export function PersonCard({
                 <button type="button" disabled={busy} onClick={() => run(() => dismissPaybackAction(person.id, m.txnId))} className="text-xs font-semibold text-muted hover:text-foreground">
                   Not this
                 </button>
-                <button type="button" disabled={busy} onClick={() => link(m.txnId, m.chargeKeys)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
+                <button type="button" disabled={busy} onClick={() => link(m.txnId, m.chargeKeys)} className={smallButtonClass("primary")}>
                   Link
                 </button>
               </li>
@@ -194,7 +195,7 @@ export function PersonCard({
               </option>
             ))}
           </select>
-          <button type="button" disabled={busy || !(pick || exact)} onClick={() => link(pick || exact!.txnId, ticked)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
+          <button type="button" disabled={busy || !(pick || exact)} onClick={() => link(pick || exact!.txnId, ticked)} className={smallButtonClass("primary")}>
             Link
           </button>
           <span className="text-xs text-muted">or</span>
@@ -202,7 +203,7 @@ export function PersonCard({
             type="button"
             disabled={busy}
             onClick={() => run(() => markPaidAction(person.id, ticked, paidNote), () => { setTicked([]); setPaidNote(""); })}
-            className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold"
+            className={smallButtonClass("quiet")}
           >
             Mark paid
           </button>

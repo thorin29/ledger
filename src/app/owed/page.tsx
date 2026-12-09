@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { owedSummary } from "@/server/owed";
 import { formatCents } from "@/lib/money";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, smallButtonClass } from "@/components/ui";
 import { PersonCard } from "./person-card";
 import { prisma } from "@/lib/prisma";
 import { accountsOf, regularPayments } from "@/server/people-accounts";
@@ -51,9 +51,12 @@ export default async function OwedPage({ searchParams }: { searchParams: Promise
           ))}
           {!showPaid && !owing.length ? <EmptyState>Everyone's paid up.</EmptyState> : null}
           {!showPaid && paidUp.length ? (
-            <Link href="/owed?paid=1" className="block rounded-2xl border border-dashed border-line px-5 py-3 text-sm font-semibold text-muted hover:text-foreground">
-              Paid up: {paidUp.map((p) => p.name).join(", ")} · hidden
-            </Link>
+            <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-muted">
+              <span className="min-w-0 flex-1 truncate">Paid up: {paidUp.map((p) => p.name).join(", ")}</span>
+              <Link href="/owed?paid=1" className={smallButtonClass("quiet")}>
+                Show
+              </Link>
+            </div>
           ) : null}
         </>
       )}

@@ -96,12 +96,21 @@ export const BUTTON_STYLES = {
   quiet: "border border-line-strong bg-surface text-foreground hover:bg-neutral-soft",
   danger: "text-danger hover:bg-danger-soft",
   ghost: "text-muted hover:bg-neutral-soft hover:text-foreground",
+  ok: "bg-ok text-white hover:brightness-95",
 } as const;
 
 export function buttonClass(variant: keyof typeof BUTTON_STYLES = "primary", extra = "") {
   return (
     "inline-flex items-center justify-center gap-2 rounded-[10px] px-3.5 py-2 text-sm font-semibold " +
     `transition disabled:opacity-50 ${BUTTON_STYLES[variant]} ${extra}`
+  );
+}
+
+/** A small button, for actions inside a row. Pills are for status only and are never clickable. */
+export function smallButtonClass(variant: keyof typeof BUTTON_STYLES = "quiet", extra = "") {
+  return (
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold " +
+    `transition disabled:opacity-50 ${BUTTON_STYLES[variant]} ${variant === "quiet" ? "shadow-[0_1px_2px_rgba(16,24,40,0.06)]" : ""} ${extra}`
   );
 }
 

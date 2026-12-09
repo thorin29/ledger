@@ -11,7 +11,7 @@ import {
 } from "./actions";
 import { formatCents, toDecimalString } from "@/lib/money";
 import { describeDifference, tryParseCents } from "@/lib/quick-entry";
-import { Pill, ProgressBar, TextInput, buttonClass, type PillTone } from "@/components/ui";
+import { Pill, ProgressBar, TextInput, buttonClass, smallButtonClass, type PillTone } from "@/components/ui";
 import { shortDate, shortMonth, type RowEntry } from "./row-model";
 import { Icon } from "@/components/icons";
 import { SwitchCompany } from "./switch-company";
@@ -223,14 +223,15 @@ export function EntryRow({ row }: { row: RowEntry }) {
             </p>
           ) : null}
           {!paid && row.suggestion ? (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok hover:brightness-95"
-            >
-              {row.kind === "INCOME" ? "Looks received" : "Looks paid"} · {formatCents(row.suggestion.amountCents)} on{" "}
-              {shortDate(row.suggestion.postedOn)} · Confirm
-            </button>
+            <p className="mt-1 flex max-w-full items-center gap-2 text-xs font-semibold text-ok">
+              <span className="truncate">
+                {row.kind === "INCOME" ? "Looks received" : "Looks paid"} · {formatCents(row.suggestion.amountCents)} on{" "}
+                {shortDate(row.suggestion.postedOn)}
+              </span>
+              <button type="button" onClick={() => setOpen(true)} className={smallButtonClass("ok", "shrink-0")}>
+                Confirm
+              </button>
+            </p>
           ) : null}
         </div>
 
@@ -246,14 +247,20 @@ export function EntryRow({ row }: { row: RowEntry }) {
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          aria-label={`${paid ? "Change" : "Add"} amount for ${row.name}`}
-          className={`tnum w-28 shrink-0 rounded-[10px] px-2.5 py-1.5 text-right text-sm transition ${
-            paid
-              ? "font-semibold hover:bg-neutral-soft"
-              : "border border-dashed border-line-strong text-muted hover:border-accent hover:text-accent-text"
-          } ${open ? "ring-2 ring-accent/40" : ""}`}
+          aria-label={`Update ${row.name}`}
+          className={buttonClass("quiet", `tnum w-28 shrink-0 !px-2.5 !py-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${open ? "ring-2 ring-accent/40" : ""}`)}
         >
-          {paid ? formatCents(row.actualCents as number) : "Add amount"}
+          {paid ? (
+            <>
+              {formatCents(row.actualCents as number)}
+              <Icon name="pencil-simple" size={14} className="text-muted" />
+            </>
+          ) : (
+            <>
+              <Icon name="pencil-simple" size={14} />
+              Update
+            </>
+          )}
         </button>
       </div>
 
