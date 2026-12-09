@@ -287,7 +287,7 @@ function PaidCell({ lines }: { lines: CardPayment[] }) {
         const tags = [
           row.budgetedCents ? `of ${money(row.budgetedCents)}` : null,
           over > 0 && row.budgetedCents ? `${money(over)} over` : null,
-          row.paidNote ? row.paidNote.toLowerCase() : row.paidFromSurplus ? "after bills" : row.autoPaid ? "auto" : null,
+          row.paidNote ? row.paidNote.toLowerCase() : row.autoPaid ? "auto" : null,
         ].filter(Boolean);
         return (
           <span key={key} className="block">

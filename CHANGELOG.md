@@ -3,6 +3,11 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.126.1]
+
+### Changed
+- Tracker Cards table: card payments no longer say "after bills".
+
 ## [0.126.0]
 
 ### Changed
