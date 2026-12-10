@@ -97,8 +97,10 @@ export interface PaymentChoice {
   dueOn: string;
   /** The full statement, the month's 0% payment, or the bill's amount. */
   fullCents: number;
-  /** Paid toward it already. */
+  /** Paid toward it already (payments and credits). */
   paidCents: number;
+  /** Payments alone toward it (refunds and returns left out). */
+  paymentsCents: number;
   set: PlannedPayment | null;
   /** YYYY-MM: the month whose income it's set against. */
   month: string;
@@ -405,6 +407,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
       dueOn: st.nextDue,
       fullCents: st.statementCents,
       paidCents: st.paidSinceCents,
+      paymentsCents: st.paymentsSinceCents,
       set: set[key] ?? null,
       month: st.nextDue.slice(0, 7),
       statement: await statementCheck(
@@ -438,6 +441,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
         dueOn: due,
         fullCents: Math.max(plannedOpen.plannedCents, st.owedNowCents),
         paidCents: 0,
+        paymentsCents: 0,
         set: set[openKey] ?? null,
         month: due.slice(0, 7),
         // Pending charges count in the budgets' spending but not yet in the card's balance.
@@ -465,6 +469,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
       dueOn: st.nextDue,
       fullCents: debtCents,
       paidCents: st.paidSinceCents,
+      paymentsCents: st.paymentsSinceCents,
       set: set[key] ?? null,
       month: st.nextDue.slice(0, 7),
       statement: null,

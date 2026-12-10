@@ -16,8 +16,9 @@ export interface CardInput {
   dueDay: number;
   /** YYYY-MM-DD. */
   promoEndsOn: string | null;
-  /** Transactions posted since shortly before the last closing day. Negative is a charge. */
-  txns: Array<{ postedOn: string; amountCents: number }>;
+  /** Transactions posted since shortly before the last closing day. Negative is a charge. `payment`
+   * false marks a credit that's a refund or return rather than a payment. */
+  txns: Array<{ postedOn: string; amountCents: number; payment?: boolean }>;
   /** YYYY-MM-DD. */
   today: string;
 }
@@ -29,6 +30,8 @@ export interface CardStatus {
   statementCents: number;
   /** Payments and credits since it closed. */
   paidSinceCents: number;
+  /** Payments alone since it closed (refunds and returns left out). */
+  paymentsSinceCents: number;
   /** Charges since it closed: what's building toward the next statement. */
   newChargesCents: number;
   /** Left of the statement to pay by the due date. */
@@ -80,6 +83,12 @@ export function dueDatesThrough(first: string, end: string, dueDay: number): num
   return count;
 }
 
+/** A credit on a card that reads like a payment rather than a refund. */
+const PAYMENT_WORDS = /\b(payment|pymt|pmt|thank you|autopay|auto pay|epay|online pmt)\b/i;
+export function isCardPayment(t: { kind: string; description: string | null; merchant: string | null; transferOfId?: string | null }): boolean {
+  return t.kind === "TRANSFER" || !!t.transferOfId || PAYMENT_WORDS.test(`${t.description ?? ""} ${t.merchant ?? ""}`);
+}
+
 export function cardStatus(input: CardInput): CardStatus {
   const lastClose = lastCloseDate(input.today, input.closeDay);
   const nextDue = dueAfter(lastClose, input.dueDay);
@@ -88,6 +97,7 @@ export function cardStatus(input: CardInput): CardStatus {
   const netAfter = after.reduce((s, t) => s + t.amountCents, 0);
   const statementCents = Math.max(0, owedNowCents + netAfter);
   const paidSinceCents = after.filter((t) => t.amountCents > 0).reduce((s, t) => s + t.amountCents, 0);
+  const paymentsSinceCents = after.filter((t) => t.amountCents > 0 && t.payment !== false).reduce((s, t) => s + t.amountCents, 0);
   const dueCents = Math.max(0, statementCents - paidSinceCents);
   const newChargesCents = Math.abs(after.filter((t) => t.amountCents < 0).reduce((s, t) => s + t.amountCents, 0));
 
@@ -101,5 +111,5 @@ export function cardStatus(input: CardInput): CardStatus {
     suggestedCents = Math.max(0, monthlyCents - paidSinceCents);
     plan = suggestedCents > 0 ? "payoff" : "paid";
   }
-  return { lastClose, nextDue, statementCents, paidSinceCents, newChargesCents, dueCents, owedNowCents, suggestedCents, plan, paymentsLeft, monthlyCents };
+  return { lastClose, nextDue, statementCents, paidSinceCents, paymentsSinceCents, newChargesCents, dueCents, owedNowCents, suggestedCents, plan, paymentsLeft, monthlyCents };
 }

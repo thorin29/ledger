@@ -3,6 +3,17 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.127.0]
+
+### Changed
+- Cash Plan › Cards lists every card. Until its statement is paid, a card shows that statement;
+  once it's paid, it shows what's on the card so far for the next statement (updated with each
+  bank sync), with "<due date> paid ✓". The amount box starts at that figure instead of $0 and can
+  still be changed. The 0% card moves on to next month's payment once this month's is paid.
+- Card payments planned on Cash Plan show in the list in red, so the changes stand out.
+- "Paid" on a card counts payments only. Returns and refunds since the statement closed show
+  separately as "returns" (they still come off what's due).
+
 ## [0.126.1]
 
 ### Changed

@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { toCents } from "@/lib/money";
 import { displayAccountName } from "@/lib/account-type";
-import { cardStatus, lastCloseDate, type CardStatus } from "@/lib/card-payment";
+import { cardStatus, isCardPayment, lastCloseDate, type CardStatus } from "@/lib/card-payment";
 import { NotFoundError, ValidationError } from "./errors";
 import { CARD_COLORS, isCustomColor } from "@/lib/card-colors";
 
@@ -43,14 +43,14 @@ export async function listCardPayments(today = localToday()): Promise<CardPaymen
     const since = new Date(Date.parse(`${lastCloseDate(today, c.statementCloseDay!)}T00:00:00Z`) - DAY);
     const txns = (await prisma.bankTransaction.findMany({
       where: { accountId: c.id, postedOn: { gte: since }, pending: false },
-      select: { postedOn: true, amount: true },
-    })) as Array<{ postedOn: Date; amount: { toString(): string } }>;
+      select: { postedOn: true, amount: true, kind: true, description: true, merchant: true, transferOfId: true },
+    })) as Array<{ postedOn: Date; amount: { toString(): string }; kind: string; description: string | null; merchant: string | null; transferOfId: string | null }>;
     const status = cardStatus({
       balanceCents: c.balance === null ? 0 : toCents(c.balance),
       closeDay: c.statementCloseDay!,
       dueDay: c.paymentDueDay!,
       promoEndsOn: c.promoEndsOn ? iso(c.promoEndsOn) : null,
-      txns: txns.map((t) => ({ postedOn: iso(t.postedOn), amountCents: toCents(t.amount) })),
+      txns: txns.map((t) => ({ postedOn: iso(t.postedOn), amountCents: toCents(t.amount), payment: isCardPayment(t) })),
       today,
     });
     out.push({ ...status, id: c.id, name: c.nickname || displayAccountName(c.name), institution: c.institution, promoEndsOn: c.promoEndsOn ? iso(c.promoEndsOn) : null });

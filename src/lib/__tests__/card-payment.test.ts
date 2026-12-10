@@ -1,6 +1,6 @@
 // Every amount here is invented.
 import { describe, expect, it } from "vitest";
-import { cardStatus, dueAfter, dueDatesThrough, lastCloseDate } from "../card-payment";
+import { cardStatus, isCardPayment, dueAfter, dueDatesThrough, lastCloseDate } from "../card-payment";
 
 describe("card dates", () => {
   it("finds the last close and the due date after it", () => {
@@ -33,6 +33,25 @@ describe("cardStatus", () => {
     });
     // Owed 600 now; after the close: -100 charge, +200 payment → 700 at close.
     expect(s).toMatchObject({ lastClose: "2026-11-12", nextDue: "2026-12-09", statementCents: 70_000, paidSinceCents: 20_000, newChargesCents: 10_000, dueCents: 50_000, suggestedCents: 50_000, plan: "statement" });
+  });
+
+  it("tells payments from returns", () => {
+    const s = cardStatus({
+      balanceCents: -40_000,
+      closeDay: 12,
+      dueDay: 9,
+      promoEndsOn: null,
+      txns: [
+        { postedOn: "2026-11-15", amountCents: 3_000, payment: false },
+        { postedOn: "2026-12-08", amountCents: 50_000, payment: true },
+      ],
+      today: "2026-12-10",
+    });
+    // Both come off what's due; only the payment counts as paid.
+    expect(s).toMatchObject({ statementCents: 93_000, paidSinceCents: 53_000, paymentsSinceCents: 50_000, dueCents: 40_000 });
+    expect(isCardPayment({ kind: "TRANSFER", description: "Payment", merchant: null })).toBe(true);
+    expect(isCardPayment({ kind: "NORMAL", description: "Return", merchant: "Shop" })).toBe(false);
+    expect(isCardPayment({ kind: "NORMAL", description: "AUTOPAY PAYMENT - THANK YOU", merchant: null })).toBe(true);
   });
 
   it("spreads a 0% balance over the payments left", () => {

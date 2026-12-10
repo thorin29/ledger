@@ -3,7 +3,7 @@
 /**
  * Cash Plan: checking now, then everything that comes out of it and goes into it by date — bills,
  * paychecks, card payments, the 0% payment — with the balance after each, a few paychecks out. Type
- * what you'll pay each card now and every balance below updates; anything that dips below zero (or
+ * what you'll pay each card and every balance below updates; anything that dips below zero (or
  * the cushion, when it's on) turns red. A calculator: nothing here is saved.
  */
 
@@ -22,17 +22,71 @@ const toCents = (s: string) => {
 
 type Row = CashEvent & { balance: number; low?: boolean; editable?: string };
 
+/** One card's payment to plan: its statement until that's paid, then what's building for the next one. */
+type Slot = {
+  key: string;
+  kind: "card" | "debt";
+  name: string;
+  dueOn: string;
+  /** What the box starts at. */
+  cents: number;
+  /** The day it starts at. */
+  on: string;
+  /** The line under the name. */
+  info: string;
+  /** "Full" (or "Planned") puts this back in the box. */
+  fullCents: number;
+  /** The statement before was paid: when it was due. */
+  paidDue: string | null;
+  /** The projected event this replaces in the list. */
+  replaces?: CashEvent;
+};
+
+function slotsFor(v: PaymentsView): Slot[] {
+  const left = (c: PaymentChoice) => Math.max(0, c.fullCents - c.paidCents);
+  const paidText = (c: PaymentChoice) =>
+    (c.paymentsCents > 0 ? ` · paid ${exact(c.paymentsCents)}` : "") + (c.paidCents > c.paymentsCents ? ` · returns ${exact(c.paidCents - c.paymentsCents)}` : "");
+  const out: Slot[] = [];
+  for (const c of v.choices) {
+    if (c.kind === "card" && c.cycle === "closed") {
+      const open = v.choices.find((o) => o.group === c.group && o.cycle === "open");
+      if (left(c) > 0 || !open) {
+        out.push({ key: c.key, kind: "card", name: c.name, dueOn: c.dueOn, cents: c.set?.cents ?? left(c), on: c.set?.on ?? v.today, info: `Statement ${exact(c.fullCents)} · due ${short(c.dueOn)}${paidText(c)}`, fullCents: left(c), paidDue: null });
+      } else {
+        // Paid: what's on the card now is what the next statement holds so far.
+        const soFar = Math.max(0, open.balanceCents ?? 0);
+        out.push({
+          key: open.key,
+          kind: "card",
+          name: c.name,
+          dueOn: open.dueOn,
+          cents: open.set?.cents ?? soFar,
+          on: open.set?.on ?? open.dueOn,
+          info: `So far ${exact(soFar)}${open.statement ? ` · closes ${short(open.statement.to)}` : ""} · due ${short(open.dueOn)}`,
+          fullCents: soFar,
+          paidDue: c.dueOn,
+        });
+      }
+    } else if (c.kind === "debt") {
+      if (left(c) > 0) {
+        out.push({ key: c.key, kind: "debt", name: c.name, dueOn: c.dueOn, cents: c.set?.cents ?? left(c), on: c.set?.on ?? (c.dueOn < v.today ? v.today : c.dueOn), info: `0% payment ${exact(c.fullCents)} · due ${short(c.dueOn)}${paidText(c)}`, fullCents: left(c), paidDue: null });
+      } else {
+        // Paid this month: next month's payment.
+        const next = v.events.find((e) => e.kind === "debt" && !e.key && e.name === c.name && e.date > c.dueOn);
+        if (next)
+          out.push({ key: `${c.key}:next`, kind: "debt", name: c.name, dueOn: next.date, cents: -next.cents, on: next.date, info: `0% payment ${exact(-next.cents)} · due ${short(next.date)}`, fullCents: -next.cents, paidDue: c.dueOn, replaces: next });
+      }
+    }
+  }
+  return out;
+}
+
 export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView; cushionCents: number; setAsides?: SetAsideView[] }) {
   const heldCents = setAsides.reduce((t, s) => t + s.leftCents, 0);
-  // What can be paid now: each card's last statement, and the 0% card's payment.
-  const now = useMemo(() => v.choices.filter((c) => c.cycle === "closed" || c.kind === "debt"), [v.choices]);
-  const left = (c: PaymentChoice) => Math.max(0, c.fullCents - c.paidCents);
-  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(now.map((c) => [c.key, ((c.set?.cents ?? left(c)) / 100).toFixed(2)])),
-  );
-  const [dates, setDates] = useState<Record<string, string>>(() =>
-    Object.fromEntries(now.map((c) => [c.key, c.kind === "card" ? v.today : c.set?.on ?? (c.dueOn < v.today ? v.today : c.dueOn)])),
-  );
+  // Each card's statement until it's paid, then what's building for the next one; the 0% payment the same way.
+  const now = useMemo(() => slotsFor(v), [v]);
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(now.map((c) => [c.key, (c.cents / 100).toFixed(2)])));
+  const [dates, setDates] = useState<Record<string, string>>(() => Object.fromEntries(now.map((c) => [c.key, c.on])));
   const [typed, setTyped] = useState("");
   const [useCushion, setUseCushion] = useState(false);
   const checking = toCents(typed) ?? v.checking.cents;
@@ -42,7 +96,8 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
     if (checking === null) return [];
     const keys = new Set(now.map((c) => c.key));
     // Pay due in the last few days and not recorded is almost always in the balance already.
-    const list: Array<CashEvent & { editable?: string }> = v.events.filter((e) => !e.late && (!e.key || !keys.has(e.key)));
+    const replaced = new Set(now.map((c) => c.replaces).filter(Boolean));
+    const list: Array<CashEvent & { editable?: string }> = v.events.filter((e) => !e.late && !replaced.has(e) && (!e.key || !keys.has(e.key)));
     for (const c of now) {
       const cents = toCents(amounts[c.key] ?? "") ?? 0;
       if (cents > 0) list.push({ date: dates[c.key] ?? v.today, cents: -cents, kind: c.kind === "debt" ? "debt" : "card", name: c.name, key: c.key, editable: c.key });
@@ -127,7 +182,7 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                 <td className="px-4 py-2 text-right font-bold">{checking === null ? "—" : exact(checking)}</td>
               </tr>
               {rows.map((r, i) => (
-                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : r.editable ? "bg-accent-soft/50" : ""}>
+                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : r.editable && r.editable !== "held" ? "bg-danger-soft font-semibold text-danger" : r.editable ? "bg-accent-soft/50" : ""}>
                   <td className="px-4 py-2 text-muted">{short(r.date)}</td>
                   <td className="px-4 py-2">
                     {r.name}
@@ -150,16 +205,13 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
             <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">Cards</h2>
             <ul className="divide-y divide-dashed divide-line">
               {now.map((c) => {
-                const rest = left(c);
+                const typedCents = toCents(amounts[c.key] ?? "") ?? 0;
                 return (
                   <li key={c.key} className="py-2.5 text-sm">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{c.name}</p>
-                        <p className="tnum text-xs text-muted">
-                          {c.kind === "debt" ? `0% payment ${exact(c.fullCents)}` : `Statement ${exact(c.fullCents)}`} · due {short(c.dueOn)}
-                          {c.paidCents > 0 ? ` · paid ${exact(c.paidCents)}` : ""}
-                        </p>
+                        <p className="tnum text-xs text-muted">{c.info}</p>
                         {c.kind === "debt" && v.debt.targetCents && v.debt.endsOn ? (
                           <p className="tnum text-xs text-muted">
                             Balance {exact(v.debt.balanceCents ?? 0)} · clears by {new Date(`${v.debt.endsOn}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} at{" "}
@@ -168,25 +220,24 @@ export function CashPlan({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                         ) : null}
                         {c.kind === "debt" && v.debt.balanceCents && v.debt.endsOn ? (() => {
                           // What it takes after the payment typed here: the rest over the months left after this one.
-                          const paying = toCents(amounts[c.key] ?? "") ?? 0;
-                          const after = Math.max(0, v.debt.balanceCents - paying);
-                          const monthsAfter = Number(v.debt.endsOn.slice(0, 4)) * 12 + Number(v.debt.endsOn.slice(5, 7)) - (Number(v.today.slice(0, 4)) * 12 + Number(v.today.slice(5, 7)));
-                          return paying > 0 && monthsAfter > 0 ? (
+                          const after = Math.max(0, v.debt.balanceCents - typedCents);
+                          const monthsAfter = Number(v.debt.endsOn.slice(0, 4)) * 12 + Number(v.debt.endsOn.slice(5, 7)) - (Number(c.dueOn.slice(0, 4)) * 12 + Number(c.dueOn.slice(5, 7)));
+                          return typedCents > 0 && monthsAfter > 0 ? (
                             <p className="tnum text-xs">
-                              After {exact(paying)}: <b>{exact(Math.ceil(after / monthsAfter))}/mo</b> for the {monthsAfter} months after
+                              After {exact(typedCents)}: <b>{exact(Math.ceil(after / monthsAfter))}/mo</b> for the {monthsAfter} months after
                             </p>
                           ) : null;
                         })() : null}
                       </div>
-                      {rest <= 0 && c.paidCents > 0 && !(toCents(amounts[c.key] ?? "") ?? 0) ? <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">Paid ✓</span> : null}
+                      {c.paidDue ? <span className="whitespace-nowrap rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">{short(c.paidDue)} paid ✓</span> : null}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted">$</span>
-                      <input value={amounts[c.key] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [c.key]: e.target.value }))} inputMode="decimal" aria-label={`${c.name} amount`} className="tnum w-24 rounded-md border border-line bg-surface px-2 py-1 text-right text-sm font-semibold" />
+                      <input value={amounts[c.key] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [c.key]: e.target.value }))} inputMode="decimal" aria-label={`${c.name} amount`} className={`tnum w-24 rounded-md border bg-surface px-2 py-1 text-right text-sm font-semibold ${typedCents > 0 ? "border-danger/50 text-danger" : "border-line"}`} />
                       <input type="date" value={dates[c.key] ?? v.today} onChange={(e) => setDates((d) => ({ ...d, [c.key]: e.target.value || v.today }))} aria-label={`${c.name} date`} className="w-[8.5rem] rounded-md border border-line bg-surface px-2 py-1 text-xs" />
                       <span className="ml-auto flex flex-wrap justify-end gap-1.5">
-                        {rest > 0 ? (
-                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (rest / 100).toFixed(2) }))} className={smallButtonClass("quiet", "!px-2 !py-0.5")}>
+                        {c.fullCents > 0 ? (
+                          <button type="button" onClick={() => setAmounts((a) => ({ ...a, [c.key]: (c.fullCents / 100).toFixed(2) }))} className={smallButtonClass("quiet", "!px-2 !py-0.5")}>
                             {c.kind === "debt" ? "Planned" : "Full"}
                           </button>
                         ) : null}
