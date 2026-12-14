@@ -263,3 +263,29 @@ export async function closeSetAsideAction(id: string): Promise<ReviewState> {
     return failure(error);
   }
 }
+
+/** Budget changes: set a budget that has none. */
+export async function setBudgetAction(groupId: string, cents: number): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { setLimits } = await import("@/server/envelopes");
+    await setLimits({ [String(groupId)]: Math.round(Number(cents)) });
+    done();
+    return { ok: true, message: "Budget set." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Budget changes: hide a budget that's been over for 3 months. */
+export async function snoozeOverAction(groupId: string, limitCents: number): Promise<ReviewState> {
+  try {
+    await requireUser();
+    const { snoozeOver } = await import("@/server/budget-changes");
+    await snoozeOver(String(groupId), Math.round(Number(limitCents)));
+    done();
+    return { ok: true, message: "Hidden for 3 months" };
+  } catch (error) {
+    return failure(error);
+  }
+}

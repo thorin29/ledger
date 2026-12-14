@@ -3,6 +3,22 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.128.0]
+
+### Changed
+- Payments and Cash Plan are one page: **Cash Flow**. The old links go there.
+- Cash Flow › Cards: **Set** saves a card's (or the 0% card's) payment, so the Tracker, reminders
+  and the next visit use it; **Clear** removes it. A saved amount counts what's already been paid.
+  Cards with a paid statement still show what's building for the next one.
+- Bills from checking: click a bill in the list to change its amount or day, then Set.
+- The Months chart (income against what went out, by month or by a card's statement cycles) is
+  at the bottom of Cash Flow.
+- Budget changes moved to Review.
+- The 0% payment for a later month can be saved too.
+
+### Removed
+- The Payments page's single-payment view (planned vs actual, period table, payment impacts).
+
 ## [0.127.0]
 
 ### Changed

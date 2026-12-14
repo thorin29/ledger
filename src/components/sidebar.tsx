@@ -22,15 +22,9 @@ const MAIN: NavItem[] = [
     icon: "table",
   },
   {
-    href: "/payments",
-    label: "Payments",
-    match: ["/payments"],
-    icon: "credit-card",
-  },
-  {
-    href: "/cash-plan",
-    label: "Cash Plan",
-    match: ["/cash-plan"],
+    href: "/cash-flow",
+    label: "Cash Flow",
+    match: ["/cash-flow", "/cash-plan", "/payments"],
     icon: "chart-line",
   },
   {

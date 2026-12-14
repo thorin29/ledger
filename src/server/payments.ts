@@ -147,6 +147,8 @@ export interface CashEvent {
   key?: string;
   /** Pay that was due in the last few days and isn't recorded yet: likely already in checking. */
   late?: boolean;
+  /** The amount and day saved for it, when one is. */
+  set?: PlannedPayment | null;
 }
 
 export interface PeriodSummary {
@@ -373,8 +375,9 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
   const choices: PaymentChoice[] = [];
   for (const st of regular) {
     const card = bankCards.find((c) => c.id === st.id);
-    if (!card?.statementCloseDay || st.statementCents <= 0) continue;
-    if (st.nextDue < addDays(today, -3) && st.dueCents <= 0) continue;
+    if (!card?.statementCloseDay) continue;
+    // A statement with nothing on it, or one paid and past due, isn't a choice; the one building now still is.
+    const skipClosed = st.statementCents <= 0 || (st.nextDue < addDays(today, -3) && st.dueCents <= 0);
     const w = windowClosing(st.lastClose, card.statementCloseDay);
     const key = paymentKey.card(st.id, st.lastClose);
     const history: PaymentChoice["history"] = [];
@@ -396,7 +399,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
       }
     }
     const paidUp = st.dueCents <= 0;
-    choices.push({
+    if (!skipClosed) choices.push({
       key,
       kind: "card",
       group: st.id,
@@ -570,7 +573,9 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
       cents: -(chosen?.cents ?? e.budgetedCents),
       kind: "bill",
       name: e.name,
-      ...(choices.some((c) => c.key === key) ? { key } : {}),
+      // Any bill from checking can be moved or changed on Cash Flow.
+      key,
+      set: chosen ?? null,
     });
   };
   views.forEach((v, i) => {
@@ -580,7 +585,8 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
   });
   for (const c of choices.filter((x) => x.cycle === "closed")) {
     const left = Math.max(0, c.fullCents - c.paidCents);
-    const cents = c.set?.cents ?? left;
+    // A saved amount is the statement's whole payment: what's already been paid comes off it.
+    const cents = c.set ? Math.max(0, c.set.cents - c.paidCents) : left;
     if (cents > 0)
       events.push({
         date: c.set?.on ?? (c.dueOn < today ? today : c.dueOn),
@@ -613,7 +619,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
         const c = choices.find(
           (x) => x.key === paymentKey.debt(st.id, st.nextDue),
         )!;
-        const cents = c.set?.cents ?? Math.max(0, c.fullCents - c.paidCents);
+        const cents = c.set ? Math.max(0, c.set.cents - c.paidCents) : Math.max(0, c.fullCents - c.paidCents);
         if (cents > 0 && d >= addDays(today, -3))
           events.push({
             date: c.set?.on ?? (d < today ? today : d),
@@ -623,13 +629,13 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
             key: c.key,
           });
         first = false;
-      } else if (debtCents > 0)
-        events.push({
-          date: d,
-          cents: -debtCents,
-          kind: "debt",
-          name: st.name,
-        });
+      } else {
+        // Later months: the usual payment, or the one saved for that month.
+        const key = paymentKey.debt(st.id, d);
+        const saved = set[key] ?? null;
+        const cents = saved?.cents ?? debtCents;
+        if (cents > 0) events.push({ date: saved?.on ?? d, cents: -cents, kind: "debt", name: st.name, key, set: saved });
+      }
     }
   }
   events.sort((a, b) => a.date.localeCompare(b.date) || b.cents - a.cents);

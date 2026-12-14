@@ -19,6 +19,8 @@ import { paybacksToApprove } from "@/server/owed";
 import { switchSuggestions } from "@/server/bill-switch";
 import { SwitchCard } from "./switch-card";
 import { PaybackCard } from "../owed/payback-card";
+import { budgetChanges } from "@/server/budget-changes";
+import { BudgetChanges } from "./budget-changes";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +31,10 @@ export default async function ReviewPage() {
   const cardFile = await cardFileDue().catch(() => ({ due: false, since: null }));
   const paybacks = await paybacksToApprove().catch(() => []);
   const switches = await switchSuggestions().catch(() => []);
+  const changes = await budgetChanges().catch(() => []);
   const categories = categoryRows.map((c) => ({ id: c.id, name: c.name }));
   const options = categoryRows.map((c) => ({ id: c.id, name: c.name, managedForOthers: c.managedForOthers }));
-  const waiting = review.count + auto.moved.length + uncategorized.length + (amazon ? 1 : 0) + (cardFile.due ? 1 : 0) + paybacks.length + switches.length;
+  const waiting = review.count + auto.moved.length + uncategorized.length + (amazon ? 1 : 0) + (cardFile.due ? 1 : 0) + paybacks.length + switches.length + changes.length;
 
   // Recorded payments grouped by bill, newest month first, bills with the newest payment first.
   const byBill = new Map<string, typeof auto.recorded>();
@@ -121,6 +124,12 @@ export default async function ReviewPage() {
                   </li>
                 ))}
               </ul>
+            </section>
+          ) : null}
+          {changes.length ? (
+            <section>
+              <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">Budget Changes</h3>
+              <BudgetChanges changes={changes} />
             </section>
           ) : null}
           {review.repeats.length ? (

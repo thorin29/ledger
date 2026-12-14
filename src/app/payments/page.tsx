@@ -1,10 +1,7 @@
-/** Payments: what's coming up, and what each payment does before it's made (src/server/payments.ts). */
+/** Payments moved into Cash Flow. */
 
-import { paymentsView } from "@/server/payments";
-import { PaymentsBoard } from "./board";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function PaymentsPage() {
-  return <PaymentsBoard v={await paymentsView()} />;
+export default function PaymentsPage() {
+  redirect("/cash-flow");
 }
