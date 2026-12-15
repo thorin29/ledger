@@ -12,6 +12,7 @@ import { cashTiming, type CashEvent, type CashTiming } from "@/lib/cash-timing";
 import { getMonthView, type MonthEntry } from "./month";
 import { listCardPayments } from "./card-payments";
 import { billTypes, dueIso, type BillItem, type CardRow } from "./month-plan";
+import { heldCents } from "./set-aside";
 
 function localToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: process.env.TZ || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -32,7 +33,10 @@ export interface CashTimingView extends CashTiming {
 
 /** What checking has to cover by the end of this month. The debt payment comes from the month plan. */
 export interface BankCheckParts {
+  /** Checking, less what's held for set-asides. */
   checkingCents: number;
+  /** Held for set-asides (already off checkingCents). */
+  setAsideCents?: number;
   /** Everything owed on the cards right now, except a 0% card (its monthly payment is the debt payment). */
   cardsCents: number;
   cards: number;
@@ -109,7 +113,9 @@ async function buildCashTiming(debtCents: number): Promise<CashTimingView> {
     if (c.newChargesCents > 0 && after <= until) events.push({ date: after, label: c.name, cents: -c.newChargesCents, kind: "card", estimate: true });
   }
 
-  const start = now.billsBalanceCents;
+  // Money held for a set-aside is in checking but spoken for.
+  const held = await heldCents().catch(() => 0);
+  const start = now.billsBalanceCents === null ? null : now.billsBalanceCents - held;
   const t = cashTiming({ today, until, startCents: start ?? 0, events });
   const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   const owed = allCards
@@ -120,6 +126,7 @@ async function buildCashTiming(debtCents: number): Promise<CashTimingView> {
       ? null
       : {
           checkingCents: start,
+          setAsideCents: held,
           cardsCents: owed.reduce((a, b) => a + b, 0),
           cards: owed.filter((c) => c > 0).length,
           billsCents: events.filter((e) => e.kind === "bill" && e.date <= monthEnd).reduce((a, e) => a - e.cents, onCardDueCents),

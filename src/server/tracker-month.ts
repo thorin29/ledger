@@ -6,6 +6,7 @@
 
 import { getMonthView, type MonthEntry, type MonthView } from "./month";
 import { cardPaymentLines } from "./statement-plan";
+import { heldCents } from "./set-aside";
 
 export type TrackerMonth = MonthView;
 
@@ -15,7 +16,11 @@ const remaining = (list: MonthEntry[]) => sum(list.filter((e) => e.actualCents =
 export async function getTrackerMonth(year: number, month: number): Promise<TrackerMonth> {
   const view = await getMonthView(year, month);
   const lines = await cardPaymentLines(year, month).catch(() => new Map<string, number>());
-  if (!lines.size) return view;
+  // Money held for a set-aside isn't free: it comes off what's left, this month and later.
+  const now = new Date();
+  const current = year * 12 + month >= now.getFullYear() * 12 + now.getMonth() + 1;
+  const held = current ? await heldCents().catch(() => 0) : 0;
+  if (!lines.size && !held) return view;
   // The month view is cached and shared: change a copy.
   const v = structuredClone(view);
   const all = [...v.halves[0].entries, ...v.halves[1].entries, ...v.surplusItems, ...(v.periods ?? []).flatMap((p) => p.entries)];
@@ -39,7 +44,8 @@ export async function getTrackerMonth(year: number, month: number): Promise<Trac
   const remainingBoth = remainingFirst + v.halves[1].remainingCents;
   v.totalBudgetedCents = v.halves[0].budgetedCents + v.halves[1].budgetedCents;
   v.totalRemainingCents = remainingBoth;
-  v.transferAfterFirstCents = v.billsBalanceCents === null ? null : v.billsBalanceCents - remainingFirst;
-  v.transferAfterSecondCents = v.billsBalanceCents === null ? null : v.billsBalanceCents - remainingBoth;
+  v.transferAfterFirstCents = v.billsBalanceCents === null ? null : v.billsBalanceCents - held - remainingFirst;
+  v.transferAfterSecondCents = v.billsBalanceCents === null ? null : v.billsBalanceCents - held - remainingBoth;
+  v.setAsideCents = held;
   return v;
 }

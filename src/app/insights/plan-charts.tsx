@@ -48,6 +48,7 @@ export function carryOver(plan: MonthPlanView, check: BankCheckParts) {
     budgetsCents: nowCents - budgetLeftCents,
     budgetLeftCents,
     checkingCents: check.checkingCents,
+    setAsideCents: check.setAsideCents,
     incomeCents: check.incomeCents,
     owedCents: check.cardsCents + check.billsCents + debtDue,
   };

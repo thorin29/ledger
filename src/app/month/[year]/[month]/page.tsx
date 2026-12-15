@@ -309,14 +309,14 @@ export default async function MonthPage({
           label="First half remaining"
           value={view.transferAfterFirstCents === null ? "—" : formatCents(view.transferAfterFirstCents)}
           tone={view.transferAfterFirstCents !== null && view.transferAfterFirstCents < 0 ? "danger" : "default"}
-          detail={`${formatCents(view.halves[0].remainingCents + view.carriedCents)} pending through the ${ordinal(view.splitDay)}`}
+          detail={`${formatCents(view.halves[0].remainingCents + view.carriedCents)} pending through the ${ordinal(view.splitDay)}${view.setAsideCents ? ` · ${formatCents(view.setAsideCents)} set aside` : ""}`}
         />}
 
         <StatCard
           label={view.wholeMonth || view.periods ? "Left this month" : "Second half remaining"}
           value={free === null ? "—" : formatCents(free)}
           tone={free !== null && free < 0 ? "danger" : "default"}
-          detail={`${formatCents(view.totalRemainingCents)} pending this month`}
+          detail={`${formatCents(view.totalRemainingCents)} pending this month${view.setAsideCents ? ` · ${formatCents(view.setAsideCents)} set aside` : ""}`}
         />
 
         {cards && deckCards.length ? (

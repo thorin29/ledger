@@ -106,3 +106,8 @@ export async function closeSetAside(id: string): Promise<void> {
   const row = (await prisma.setAside.findUnique({ where: { id }, select: { categoryId: true } })) as { categoryId: string };
   await prisma.category.update({ where: { id: row.categoryId }, data: { active: false } });
 }
+
+/** What's left of every open set-aside: money in checking that's spoken for. */
+export async function heldCents(): Promise<number> {
+  return (await listSetAsides()).reduce((t, s) => t + Math.max(0, s.leftCents), 0);
+}

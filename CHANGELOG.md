@@ -3,6 +3,15 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.128.1]
+
+### Fixed
+- Money held for a set-aside no longer counts as free money in checking. It comes off the
+  Tracker's "remaining" / "left this month" tiles (with "$X set aside" underneath), the "Next …
+  days" outlook and safe-to-send figure, Insights' checking figures (a "Set aside" line in the
+  breakdown) and the phone's checking on Today. The bank balance itself still shows as the bank
+  reports it.
+
 ## [0.128.0]
 
 ### Changed

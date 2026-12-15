@@ -186,7 +186,9 @@ export interface CarryOver {
   /** Carries over with every budget used in full. */
   budgetsCents: number;
   budgetLeftCents: number;
+  /** Checking, less what's held for set-asides. */
   checkingCents: number;
+  setAsideCents?: number;
   /** This month's pay still coming. */
   incomeCents: number;
   /** Still owed this month: card balances, bills still due and the debt payment. */

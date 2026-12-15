@@ -20,6 +20,7 @@ import {
 } from "@/lib/month-model";
 import { project, type ExpectedIncome, type Projection } from "@/lib/projection";
 import { getSettings } from "./settings";
+import { heldCents } from "./set-aside";
 
 export interface ProjectionView extends Projection {
   billsAccountName: string | null;
@@ -221,7 +222,9 @@ export async function getProjection(options: {
     }
   }
 
-  const openingBalanceCents = balance ? toCents(balance.amount) : 0;
+  // Money held for a set-aside is in checking but spoken for.
+  const held = await heldCents().catch(() => 0);
+  const openingBalanceCents = balance ? toCents(balance.amount) - held : 0;
 
   const result = project({
     openingBalanceCents,

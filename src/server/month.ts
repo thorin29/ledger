@@ -158,6 +158,8 @@ export interface MonthView {
   transferAfterFirstCents: Cents | null;
   /** Balance less both halves' remaining. */
   transferAfterSecondCents: Cents | null;
+  /** Money in checking held for a set-aside; the "remaining" figures leave it out (Tracker only). */
+  setAsideCents?: Cents;
   totalBudgetedCents: Cents;
   totalPaidCents: Cents;
   totalRemainingCents: Cents;

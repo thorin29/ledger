@@ -44,7 +44,7 @@ export function AvailableCard({
   // The stretches up to the tightest point: spending more than this runs short there.
   const tightAt = a.limit ? stretches.findIndex((s) => a.limit!.date >= s.from && a.limit!.date <= s.to) : -1;
   const rows: Array<[string, number]> = [
-    ["Current balance", carry.checkingCents],
+    ...(carry.setAsideCents ? ([["Current balance", carry.checkingCents + carry.setAsideCents], ["Set aside", -carry.setAsideCents]] as Array<[string, number]>) : ([["Current balance", carry.checkingCents]] as Array<[string, number]>)),
     [`${thisMonth} pay still coming`, carry.incomeCents],
     [`${thisMonth} bills, cards and debt still owed`, -carry.owedCents],
     ...(mode === "worst" ? ([[`${thisMonth} budgets left, used in full`, -carry.budgetLeftCents]] as Array<[string, number]>) : []),
