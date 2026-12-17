@@ -3,6 +3,14 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.129.1]
+
+### Changed
+- Cash Flow: every card and 0% payment in the list is red, including later statements projected
+  from budgets, not just the ones in the cards panel.
+- Changes files: a "remove recorded payments" step now names each one (bill, month, amount)
+  instead of saying they never happened.
+
 ## [0.129.0]
 
 ### Added

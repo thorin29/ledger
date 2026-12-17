@@ -208,7 +208,7 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                 <td className="px-4 py-2 text-right font-bold">{checking === null ? "—" : exact(checking)}</td>
               </tr>
               {rows.map((r, i) => (
-                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.uncounted ? "text-muted" : r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : r.editable && r.editable !== "held" ? "bg-danger-soft font-semibold text-danger" : r.editable ? "bg-accent-soft/50" : ""}>
+                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.uncounted ? "text-muted" : r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : (r.editable && r.editable !== "held") || r.kind === "card" || r.kind === "debt" ? "bg-danger-soft font-semibold text-danger" : r.editable ? "bg-accent-soft/50" : ""}>
                   <td className="px-4 py-2 text-muted">{short(r.date)}</td>
                   <td className="px-4 py-2">
                     {r.kind === "bill" && r.key && !r.editable ? (

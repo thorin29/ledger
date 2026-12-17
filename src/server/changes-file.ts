@@ -128,7 +128,7 @@ const Op = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("markTransfer"), transactionIds: ids }),
   z.object({ op: z.literal("unlinkPayment"), actualIds: ids }),
-  /** Deletes recorded payments that never happened (the month goes back to unpaid). */
+  /** Deletes recorded payments (the month goes back to unpaid): ones that never happened, or copies left by a move. */
   z.object({ op: z.literal("removePayment"), actualIds: ids }),
   /** Puts a bank charge on one month of a bill (taken off any other month it was on). */
   z.object({
@@ -475,9 +475,16 @@ export async function previewChanges(
       case "unlinkPayment":
         text = `Unpair ${count(op.actualIds.length, "recorded payment")} from the wrong bank charge`;
         break;
-      case "removePayment":
-        text = `Remove ${count(op.actualIds.length, "recorded payment")} that never happened`;
+      case "removePayment": {
+        // Name each one: the bill, month and amount.
+        const rows = (await prisma.actualEntry.findMany({ where: { id: { in: op.actualIds } }, select: { lineItemId: true, year: true, month: true, amount: true } })) as Array<{ lineItemId: string; year: number; month: number; amount: { toString(): string } }>;
+        const names = new Map(items.map((i) => [i.id, i.name]));
+        const list = rows
+          .sort((a, b) => a.year - b.year || a.month - b.month)
+          .map((r) => `${names.get(r.lineItemId) ?? "?"} ${new Date(Date.UTC(r.year, r.month - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })} ($${Number(r.amount.toString()).toFixed(2)})`);
+        text = `Remove ${count(op.actualIds.length, "recorded payment")}${list.length ? `: ${list.join(", ")}` : ""}`;
         break;
+      }
       case "setPayment": {
         const t = (await prisma.bankTransaction.findUnique({ where: { id: op.transactionId }, select: { postedOn: true, amount: true } })) as { postedOn: Date; amount: { toString(): string } } | null;
         need(t, "Bank charge");
