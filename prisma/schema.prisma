@@ -245,6 +245,8 @@ model LineItem {
   /// pay today" into the amount available to send it. It is still tracked:
   /// actuals, month adjustments and history are unaffected.
   paidFromSurplus Boolean @default(false)
+  /// Income that arrives when it arrives (a bonus): left out of cash figures until it lands.
+  waitForDeposit  Boolean @default(false)
 
   scheduleKind ScheduleKind @default(MONTHLY)
   /// Months this item is due, 1-12. Always populated, including all twelve for

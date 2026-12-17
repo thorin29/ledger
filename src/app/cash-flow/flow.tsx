@@ -25,7 +25,7 @@ const toCents = (s: string) => {
   return s.trim() !== "" && Number.isFinite(n) ? Math.round(n * 100) : null;
 };
 
-type Row = CashEvent & { balance: number; low?: boolean; editable?: string };
+type Row = CashEvent & { balance: number; low?: boolean; editable?: string; uncounted?: boolean };
 
 /** One card's payment to plan: its statement until that's paid, then what's building for the next one. */
 type Slot = {
@@ -121,7 +121,9 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
     if (checking === null) return [];
     const keys = new Set(now.map((c) => c.key));
     // Pay due in the last few days and not recorded is almost always in the balance already.
-    const list: Array<CashEvent & { editable?: string }> = v.events.filter((e) => !e.late && (!e.key || !keys.has(e.key)));
+    const list: Array<CashEvent & { editable?: string; uncounted?: boolean }> = v.events.filter((e) => !e.late && (!e.key || !keys.has(e.key)));
+    // Income that waits for its deposit (a bonus) is shown but never counted.
+    for (const e of v.expected ?? []) list.push({ ...e, uncounted: true });
     for (const c of now) {
       const cents = toCents(amounts[c.key] ?? "") ?? 0;
       if (cents > 0) list.push({ date: dates[c.key] ?? v.today, cents: -cents, kind: c.kind === "debt" ? "debt" : "card", name: c.name, key: c.key, editable: c.key });
@@ -132,11 +134,11 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
     // Money set aside stays in checking but isn't free for anything else.
     if (heldCents > 0) list.unshift({ date: v.today, cents: -heldCents, kind: "bill", name: `Set aside · ${setAsides.filter((s) => s.leftCents > 0).map((s) => s.name).join(", ")}`, editable: "held" });
     let bal = checking;
-    const out: Row[] = list.map((e) => ({ ...e, balance: (bal += e.cents) }));
+    const out: Row[] = list.map((e) => ({ ...e, balance: e.uncounted ? bal : (bal += e.cents) }));
     // The lowest point before each paycheck (and before the end).
     let start = 0;
     for (let i = 0; i <= out.length; i++) {
-      if (i === out.length || out[i].kind === "pay") {
+      if (i === out.length || (out[i].kind === "pay" && !out[i].uncounted)) {
         let lowAt = -1;
         for (let j = start; j < i; j++) if (lowAt < 0 || out[j].balance < out[lowAt].balance) lowAt = j;
         if (lowAt >= 0) out[lowAt].low = true;
@@ -144,9 +146,9 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
       }
     }
     return out;
-  }, [checking, now, v.events, v.today, amounts, dates, heldCents, setAsides]);
+  }, [checking, now, v.events, v.expected, v.today, amounts, dates, heldCents, setAsides]);
 
-  const nextPay = rows.find((r) => r.kind === "pay" && r.date > v.today) ?? rows.find((r) => r.kind === "pay");
+  const nextPay = rows.find((r) => r.kind === "pay" && !r.uncounted && r.date > v.today) ?? rows.find((r) => r.kind === "pay" && !r.uncounted);
   const billsBeforePay = rows.filter((r) => r.kind !== "pay" && !r.editable && (!nextPay || r.date < nextPay.date)).reduce((t, r) => t - r.cents, 0);
   const payingNow = now.reduce((t, c) => t + (toCents(amounts[c.key] ?? "") ?? 0), 0);
   const lowest = rows.reduce<Row | null>((m, r) => (!m || r.balance < m.balance ? r : m), null);
@@ -206,7 +208,7 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                 <td className="px-4 py-2 text-right font-bold">{checking === null ? "—" : exact(checking)}</td>
               </tr>
               {rows.map((r, i) => (
-                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : r.editable && r.editable !== "held" ? "bg-danger-soft font-semibold text-danger" : r.editable ? "bg-accent-soft/50" : ""}>
+                <tr key={`${r.key ?? r.name}:${r.date}:${i}`} className={r.uncounted ? "text-muted" : r.kind === "pay" ? "bg-ok-soft/50 font-semibold" : r.editable && r.editable !== "held" ? "bg-danger-soft font-semibold text-danger" : r.editable ? "bg-accent-soft/50" : ""}>
                   <td className="px-4 py-2 text-muted">{short(r.date)}</td>
                   <td className="px-4 py-2">
                     {r.kind === "bill" && r.key && !r.editable ? (
@@ -220,10 +222,12 @@ export function CashFlow({ v, cushionCents, setAsides = [] }: { v: PaymentsView;
                     {r.kind === "card" && !r.editable ? <span className="text-muted"> · next statement, from budgets</span> : null}
                     {r.kind === "debt" ? <span className="text-muted"> · 0% payment</span> : null}
                     {r.low ? <span className="ml-2 whitespace-nowrap rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-semibold text-muted">lowest</span> : null}
+                    {r.uncounted ? <span className="ml-2 whitespace-nowrap rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-semibold text-muted">not counted</span> : null}
+                    {r.note ? <span className="block text-xs text-muted">{r.note}</span> : null}
                   </td>
                   <td className="px-4 py-2 text-right">{r.cents < 0 ? exact(-r.cents) : ""}</td>
-                  <td className="px-4 py-2 text-right text-ok">{r.cents > 0 ? `+${exact(r.cents)}` : ""}</td>
-                  <td className={`px-4 py-2 text-right font-semibold ${r.balance < floor ? "text-danger" : ""}`}>{exact(r.balance)}</td>
+                  <td className={`px-4 py-2 text-right ${r.uncounted ? "" : "text-ok"}`}>{r.cents > 0 ? `+${exact(r.cents)}` : ""}</td>
+                  <td className={`px-4 py-2 text-right font-semibold ${r.uncounted ? "" : r.balance < floor ? "text-danger" : ""}`}>{r.uncounted ? "" : exact(r.balance)}</td>
                 </tr>
               )).flatMap((tr, i) => {
                 const r = rows[i];

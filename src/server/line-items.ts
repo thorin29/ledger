@@ -38,6 +38,8 @@ export interface LineItem {
   periodAssignment: PeriodAssignment;
   /** Paid from what is left after the bills; kept out of the cash figures. */
   paidFromSurplus: boolean;
+  /** Income left out of cash figures until it lands (a bonus). */
+  waitForDeposit: boolean;
   autoRecord: boolean;
   /** A card-payment bill: the card it pays (a credit card account), and whether the person picked it. */
   paysCardId: string | null;
@@ -78,6 +80,7 @@ const lineItemInput = z
     dueDay: z.number().int().min(1).max(31).nullish(),
     periodAssignment: z.enum(PERIOD_ASSIGNMENTS).default("AUTO"),
     paidFromSurplus: z.boolean().optional(),
+    waitForDeposit: z.boolean().optional(),
     autoRecord: z.boolean().optional(),
     /** "auto" to let the bank work it out, "none" for not a card payment, or a credit card account id. */
     paysCard: z.string().trim().min(1).nullish(),
@@ -153,6 +156,7 @@ type Row = {
   dueDay: number | null;
   periodAssignment: string;
   paidFromSurplus: boolean;
+  waitForDeposit?: boolean;
   autoRecord?: boolean;
   paysCardId?: string | null;
   paysCardLocked?: boolean;
@@ -190,6 +194,7 @@ function toLineItem(row: Row): LineItem {
     dueDay: row.dueDay,
     periodAssignment: row.periodAssignment as PeriodAssignment,
     paidFromSurplus: row.paidFromSurplus,
+    waitForDeposit: row.waitForDeposit ?? false,
     autoRecord: row.autoRecord ?? true,
     paysCardId: row.paysCardId ?? null,
     paysCardLocked: row.paysCardLocked ?? false,
@@ -245,6 +250,7 @@ async function toRowData(data: ReturnType<typeof parse>) {
     dueDay: data.dueDay ?? null,
     periodAssignment: data.periodAssignment,
     paidFromSurplus: data.kind === "INCOME" ? false : (data.paidFromSurplus ?? false),
+    ...(data.waitForDeposit === undefined ? {} : { waitForDeposit: data.kind === "INCOME" && data.waitForDeposit }),
     ...(data.autoRecord === undefined ? {} : { autoRecord: data.autoRecord }),
     ...paysCardData(data.kind, data.paysCard),
     ...(data.payoffBalanceCents === undefined && data.payoffAccountId === undefined

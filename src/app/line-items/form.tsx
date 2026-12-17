@@ -27,6 +27,7 @@ export interface LineItemDefaults {
   dueDay: number | null;
   periodAssignment: string;
   paidFromSurplus: boolean;
+  waitForDeposit?: boolean;
   autoRecord: boolean;
   /** "auto", "none", or a credit card account id. */
   paysCard: string;
@@ -469,6 +470,18 @@ export function LineItemForm({
             label="Paid from what’s left over"
             detail="Paid with what remains after the bills"
           />
+        ) : null}
+
+        {isIncome ? (
+          <>
+            <input type="hidden" name="waitForDeposit" value="false" />
+            <Switch
+              name="waitForDeposit"
+              defaultChecked={defaults.waitForDeposit ?? false}
+              label="Don’t count until it arrives"
+              detail="For pay with no set day, like a bonus"
+            />
+          </>
         ) : null}
 
         {isIncome ? (

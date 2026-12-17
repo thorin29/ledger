@@ -36,6 +36,7 @@ function readForm(form: FormData) {
     dueDay: num(form, "dueDay"),
     periodAssignment: (str(form, "periodAssignment") || "AUTO") as never,
     paidFromSurplus: str(form, "paidFromSurplus") === "true",
+    ...(form.has("waitForDeposit") ? { waitForDeposit: form.getAll("waitForDeposit").includes("true") } : {}),
     autoRecord: str(form, "autoRecord") === "true",
     ...(form.has("paysCard") ? { paysCard: str(form, "paysCard") || "auto" } : {}),
     ...(form.has("payoffMode")

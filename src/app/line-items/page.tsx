@@ -93,6 +93,7 @@ async function loadEditing(
       plannedAmount: toDecimalString(item.plannedAmountCents),
       dueDay: item.dueDay,
       paidFromSurplus: item.paidFromSurplus,
+      waitForDeposit: item.waitForDeposit,
       autoRecord: item.autoRecord,
       paysCard: item.paysCardLocked ? (item.paysCardId ?? "none") : "auto",
       paysCardLearned:

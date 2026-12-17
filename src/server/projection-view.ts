@@ -165,6 +165,8 @@ export async function getProjection(options: {
 
   for (const item of items) {
     if (item.kind !== "INCOME") continue;
+    // Income set to wait for its deposit (a bonus) isn't counted until it lands.
+    if ((item as { waitForDeposit?: boolean }).waitForDeposit) continue;
     const amountCents = toCents(item.plannedAmount);
 
     // Tied to a payday of the month: one arrival on that payday, in months that have it.

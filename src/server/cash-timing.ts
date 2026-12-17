@@ -85,6 +85,8 @@ async function buildCashTiming(debtCents: number): Promise<CashTimingView> {
     seen.add(key);
     const date = dueIso(e.year, e.month, e.dueDay);
     if (e.kind === "INCOME") {
+      // Income set to wait for its deposit (a bonus) isn't counted until it lands.
+      if (e.waitForDeposit) return;
       // Pay a few days late is usually the bank feed catching up, not pay that isn't coming:
       // it still counts as coming in (today) for five days past its date.
       if (date >= today) events.push({ date, label: e.name, cents: e.budgetedCents, kind: "pay" });

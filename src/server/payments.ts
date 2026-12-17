@@ -149,6 +149,8 @@ export interface CashEvent {
   late?: boolean;
   /** The amount and day saved for it, when one is. */
   set?: PlannedPayment | null;
+  /** A line under the name, such as when it usually arrives. */
+  note?: string;
 }
 
 export interface PeriodSummary {
@@ -173,6 +175,8 @@ export interface PaymentsView {
   choices: PaymentChoice[];
   ledgers: Record<string, MonthLedger>;
   events: CashEvent[];
+  /** Income set to wait for its deposit (a bonus): shown, never counted in any balance. */
+  expected: CashEvent[];
   periods: PeriodSummary[];
   /** The last six periods, by "month" or by a card planned by cycle (its statements): in, out by kind, and the plan. */
   cycles: Record<string, CycleBar[]>;
@@ -525,6 +529,31 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
       (a.cycle === "closed" ? -1 : 1),
   );
 
+  // ---- Income that waits for its deposit: when it has usually arrived, from what's been recorded.
+  const waiting = [...new Set(views.flatMap((v) => v.income).filter((e) => e.waitForDeposit).map((e) => e.lineItemId))];
+  const arrival = new Map<string, { day: number; lateDays: number }>();
+  if (waiting.length) {
+    const since = addDays(today, -730);
+    const paid = (await prisma.actualEntry.findMany({
+      where: { lineItemId: { in: waiting } },
+      select: { lineItemId: true, year: true, month: true, paidOn: true, bankTransaction: { select: { postedOn: true } } },
+    })) as Array<{ lineItemId: string; year: number; month: number; paidOn: Date | null; bankTransaction: { postedOn: Date } | null }>;
+    for (const id of waiting) {
+      const got = paid
+        .filter((p) => p.lineItemId === id)
+        .map((p) => ({ ym: [p.year, p.month] as const, on: (p.bankTransaction?.postedOn ?? p.paidOn)?.toISOString().slice(0, 10) ?? null }))
+        .filter((p): p is { ym: readonly [number, number]; on: string } => !!p.on && p.on >= since);
+      // The usual day: from deposits that landed in the month they were for.
+      const days = got.filter((p) => Number(p.on.slice(0, 4)) === p.ym[0] && Number(p.on.slice(5, 7)) === p.ym[1]).map((p) => Number(p.on.slice(8, 10))).sort((a, b) => a - b);
+      if (!days.length) continue;
+      const day = days[Math.floor(days.length / 2)];
+      const lateDays = Math.max(0, ...got.map((p) => Math.round((Date.parse(p.on) - Date.parse(dueIso(p.ym[0], p.ym[1], day))) / 86_400_000)));
+      arrival.set(id, { day, lateDays });
+    }
+  }
+  const ordinalDay = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+  const expected: CashEvent[] = [];
+
   // ---- Cash events from today.
   const events: CashEvent[] = [];
   const lateCutoff = addDays(today, -5);
@@ -540,6 +569,14 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
     )
       return;
     seen.add(id);
+    if (e.kind === "INCOME" && e.waitForDeposit) {
+      // Shown, never counted: it's in checking once it lands.
+      const usual = arrival.get(e.lineItemId);
+      const due = dueIso(e.year, e.month, e.dueDay ?? usual?.day ?? null);
+      const note = usual ? `usually by the ${ordinalDay(usual.day)}${usual.lateDays > 2 ? ` · up to ${usual.lateDays} days late` : ""}` : "when it arrives";
+      expected.push({ date: due < today ? today : due, cents: e.budgetedCents, kind: "pay", name: e.name, note: due < today ? `late · ${note}` : note });
+      return;
+    }
     const date = dueIso(e.year, e.month, e.dueDay);
     if (e.kind === "INCOME") {
       if (date >= today)
@@ -639,6 +676,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
     }
   }
   events.sort((a, b) => a.date.localeCompare(b.date) || b.cents - a.cents);
+  expected.sort((a, b) => a.date.localeCompare(b.date));
 
   // ---- The month ledgers, one per month a payment is due in.
   const { extraToDebtSetting } = await import("./envelopes");
@@ -815,6 +853,7 @@ export async function paymentsView(opts: { throughDays?: number } = {}): Promise
     choices,
     ledgers,
     events,
+    expected,
     periods: filled,
     cycles,
     changes: await budgetChanges(env).catch(() => []),

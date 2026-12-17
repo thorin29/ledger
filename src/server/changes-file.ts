@@ -81,6 +81,10 @@ const Op = z.discriminatedUnion("op", [
     months: z.array(z.number().int().min(1).max(12)).min(1).max(12).optional(),
     /** The day of the month it's due (or paid). */
     dueDay: z.number().int().min(1).max(31).nullable().optional(),
+    /** The usual amount, in cents. */
+    plannedCents: z.number().int().min(0).optional(),
+    /** Income left out of cash figures until it lands (a bonus). */
+    waitForDeposit: z.boolean().optional(),
   }),
   z.object({ op: z.literal("mergeBill"), fromId: id, intoId: id }),
   z.object({ op: z.literal("linkLoan"), lineItemId: id, bankAccountId: id }),
@@ -416,6 +420,8 @@ export async function previewChanges(
               ? "every month"
               : `months ${(op.months ?? []).join(", ")}`
             : null,
+          op.plannedCents !== undefined ? `usually $${(op.plannedCents / 100).toFixed(2)}` : null,
+          op.waitForDeposit !== undefined ? (op.waitForDeposit ? "not counted until it arrives" : "counted when due") : null,
           op.dueDay !== undefined ? (op.dueDay === null ? "no due day" : `due on the ${op.dueDay}${[11, 12, 13].includes(op.dueDay % 100) ? "th" : (["th", "st", "nd", "rd"][op.dueDay % 10] ?? "th")}`) : null,
         ].filter(Boolean);
         if (op.paidFromId) need(account.has(op.paidFromId), "Account");
@@ -702,6 +708,8 @@ export async function applyChanges(
             "dueDay",
           ] as const)
             if (op[k] !== undefined) data[k] = op[k];
+          if (op.plannedCents !== undefined) data.plannedAmount = (op.plannedCents / 100).toFixed(2);
+          if (op.waitForDeposit !== undefined) data.waitForDeposit = op.waitForDeposit;
           if (op.scheduleKind === "MONTHLY")
             Object.assign(data, {
               scheduleKind: "MONTHLY",

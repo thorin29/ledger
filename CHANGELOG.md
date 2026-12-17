@@ -3,6 +3,18 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.129.0]
+
+### Added
+- Income lines can be set to **Don't count until it arrives** (Bills & income › edit), for pay
+  with no set day such as a bonus. Cash Flow still lists it, in gray with "not counted", but no
+  running balance or lowest point depends on it; the Tracker's outlook, Insights and the phone
+  leave it out too. Once it lands it's simply in checking.
+- Cash Flow shows when such income has usually arrived, from what's been recorded over the last
+  two years ("usually by the 30th · up to 8 days late").
+- Changes files: `setBill` takes `plannedCents` and `waitForDeposit`.
+- Migration 0035 (`LineItem.waitForDeposit`).
+
 ## [0.128.1]
 
 ### Fixed

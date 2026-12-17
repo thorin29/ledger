@@ -62,6 +62,8 @@ export interface MonthEntry {
   half: 0 | 1;
   /** Paid from what is left over; kept out of the cash figures. */
   paidFromSurplus: boolean;
+  /** Income left out of cash figures until it lands. */
+  waitForDeposit?: boolean;
   /** A card payment: the card it pays (an Account id). */
   paysCardId?: string | null;
   /** The note on the recorded payment, e.g. "Balance transfer". */
@@ -193,6 +195,7 @@ interface LineItemRow {
   paymentUrl: string | null;
   active: boolean;
   paidFromSurplus: boolean;
+  waitForDeposit?: boolean;
   paydayNumber?: number | null;
 }
 
@@ -507,6 +510,7 @@ async function buildMonthView(year: number, month: number): Promise<MonthView> {
         adjusted: budgeted !== toCents(item.plannedAmount) && !rateKeys.has(k),
         half: halfFor(item.dueDay, item.periodAssignment as never, splitDay),
         paidFromSurplus: false,
+        waitForDeposit: item.waitForDeposit ?? false,
         carriedFrom: null,
       };
     })
