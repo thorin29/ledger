@@ -5,9 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, UnauthorizedError } from "@/server/auth";
 import { NotFoundError, ValidationError } from "@/server/errors";
-import { setPlannedPayment } from "@/server/planned-payments";
-import { adjustMonth } from "@/server/month";
-import { prisma } from "@/lib/prisma";
+import { savePayment } from "@/server/cash-flow";
 
 export type PayState = { ok: true; message?: string } | { ok: false; message: string };
 
@@ -31,20 +29,7 @@ async function run(work: () => Promise<unknown>, message?: string): Promise<PayS
  */
 export async function setPaymentAction(key: string, cents: number | null, on: string | null): Promise<PayState> {
   return run(async () => {
-    const k = String(key);
     const value = cents === null || on === null ? null : { cents: Math.round(Number(cents)), on: String(on) };
-    await setPlannedPayment(k, value);
-    const [kind, id, due] = k.split(":");
-    const [y, m] = [Number(due.slice(0, 4)), Number(due.slice(5, 7))];
-    let lineItemId: string | null = null;
-    if (kind === "bill") lineItemId = id;
-    if (kind === "debt") {
-      const card = (await prisma.bankAccount.findUnique({ where: { id }, select: { linkedAccountId: true } })) as { linkedAccountId: string | null } | null;
-      const line = card?.linkedAccountId
-        ? ((await prisma.lineItem.findFirst({ where: { paysCardId: card.linkedAccountId, active: true }, select: { id: true } })) as { id: string } | null)
-        : null;
-      lineItemId = line?.id ?? null;
-    }
-    if (lineItemId) await adjustMonth(lineItemId, y, m, { amountCents: value ? value.cents : null, skipped: false });
+    await savePayment(String(key), value);
   }, cents === null ? "Cleared." : "Payment set.");
 }

@@ -3,6 +3,17 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.130.0]
+
+### Added
+- Phone API for Cash Flow (phone 0.29): `GET /api/v1/cash-flow` (three pay periods, the card and
+  0% payments to plan, income not counted) and `POST /api/v1/cash-flow/payment` (save or clear a
+  payment, the same as Set on the web).
+- Phone API for Set Aside: `GET`/`POST /api/v1/set-asides` and `POST /api/v1/set-asides/close`.
+
+### Changed
+- Cash Flow's list is built in one place (`src/lib/cash-flow.ts`) for the web page and the phone.
+
 ## [0.129.1]
 
 ### Changed
