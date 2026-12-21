@@ -3,6 +3,15 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.130.1]
+
+### Fixed
+- A feed payee that's only a company ending ("Inc", "LLC") no longer becomes the merchant name;
+  the bank description is used instead. Charges already in Ledger get the better name at the next
+  sync.
+- Money sent to someone whose account is watched ("To <person>") no longer shows under Review ›
+  Needs a Category.
+
 ## [0.130.0]
 
 ### Added

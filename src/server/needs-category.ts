@@ -26,7 +26,8 @@ export async function needsCategory(today = new Date()): Promise<NeedsCategoryRo
   const [rows, paid] = (await Promise.all([
     prisma.bankTransaction.findMany({
       where: {
-        categoryId: null, kind: "NORMAL", amount: { lt: 0 }, postedOn: { gte: day(60) },
+        // Money sent to someone whose account is watched is tagged "To <person>", not unsorted.
+        categoryId: null, personId: null, kind: "NORMAL", amount: { lt: 0 }, postedOn: { gte: day(60) },
         account: { hidden: false, type: { in: [...SPENDING_TYPES] } }, actual: null, splits: { none: {} },
       },
       orderBy: [{ postedOn: "desc" }, { createdAt: "desc" }],

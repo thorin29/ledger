@@ -22,7 +22,9 @@ export function cleanMerchant(description: string, payee?: string | null): strin
   // A payee from the feed is usually already clean; prefer it when present.
   // Some feeds send a template placeholder instead of a description.
   if (/enter transaction description here/i.test(description) && !payee?.trim()) return "No description";
-  const source = (payee?.trim() || description || "").toUpperCase();
+  // A payee that's only a company ending ("Inc", "LLC") lost the name: use the description.
+  const usable = payee?.trim() && !/^(?:INC|LLC|L\.?L\.?C|CO|CORP|CORPORATION|LTD|COMPANY|LP|PLLC)\.?$/i.test(payee.trim()) ? payee.trim() : "";
+  const source = (usable || description || "").toUpperCase();
   // Padded columns: "NAME          CITY ST" → NAME, before the spacing is collapsed.
   let s = source.replace(new RegExp(`\\s{3,}[A-Z0-9 .'-]*\\b(?:${US_STATE})\\s*$`), "");
   s = s.replace(/\s+/g, " ").trim();
