@@ -3,6 +3,13 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.130.2]
+
+### Fixed
+- A bill whose merchant the bank renamed (same bank description, new merchant name) is recorded
+  on its own again, as a payment from the merchant it was confirmed for, instead of staying
+  unpaid.
+
 ## [0.130.1]
 
 ### Fixed

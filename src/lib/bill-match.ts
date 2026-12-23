@@ -30,6 +30,16 @@ export interface MatchBill {
   /** Words from the names of merchants that paid this bill before ("shieldco"), so a renamed
    * merchant ("Shieldco Check") is still offered. */
   knownWords?: string[];
+  /** Bank descriptions of charges that paid this bill before. The same description under a new
+   * merchant name ("Shieldco" became "Shieldco Payment") is the same merchant. */
+  knownTexts?: string[];
+}
+
+/** A bank description reduced to its words, so spacing, case and reference numbers don't count. */
+export function descriptionText(text: string): string {
+  const words = text.toLowerCase().replace(/[^a-z ]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  // Too short to say which merchant it is.
+  return words.join(" ").length >= 8 && words.length >= 2 ? words.join(" ") : "";
 }
 
 export interface MatchTxn {
@@ -145,7 +155,8 @@ export function suggestMatches(
       const inRange = diff <= 500 || (amount >= bill.budgetedCents * 0.6 && amount <= bill.budgetedCents * 1.4);
       if (!inRange) continue;
       const exact = diff <= 50;
-      const known = rules.get(t.merchantKey)?.has(bill.lineItemId) ?? false;
+      const text = descriptionText(t.description);
+      const known = (rules.get(t.merchantKey)?.has(bill.lineItemId) ?? false) || (text !== "" && (bill.knownTexts?.includes(text) ?? false));
       const merchantWords = tokens(`${t.merchant} ${t.description}`);
       const named = [...billWords].some((w) => merchantWords.has(w));
 

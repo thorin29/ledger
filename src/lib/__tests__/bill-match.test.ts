@@ -78,6 +78,14 @@ describe("suggestMatches", () => {
     expect(s).toEqual([]);
   });
 
+  it("treats a new merchant name with the same bank description as the known merchant", () => {
+    const rules = new Map([["k-old", new Set(["fee"])]]);
+    const fee = bill({ lineItemId: "fee", name: "Northwind Card Fee", dueDay: 16, month: 12, budgetedCents: 4_500, knownTexts: ["northwind card annual fee"] });
+    const t = txn({ id: "n", postedOn: "2026-12-16", amountCents: -4_500, merchant: "Northwind Fee", description: "NORTHWIND CARD ANNUAL FEE", merchantKey: "k-new" });
+    expect(suggestMatches([fee], [t], rules, new Set())[0]).toMatchObject({ txnId: "n", reason: "confirmed before" });
+    expect(suggestMatches([fee], [{ ...t, description: "NORTHWIND STORE 22" }], rules, new Set())).toEqual([]);
+  });
+
   it("prefers one charge that fits over a total", () => {
     const s = suggestMatches(
       [bill()],

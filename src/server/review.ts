@@ -14,7 +14,7 @@ import { keepUntilChanged, localDay } from "@/lib/data-version";
 import { prisma } from "@/lib/prisma";
 import { formatCents, toCents } from "@/lib/money";
 import { merchantKey } from "@/lib/field-crypto";
-import { coveredByRecorded, findRepeats, suggestMatches, tokens, type MatchBill, type MatchTxn } from "@/lib/bill-match";
+import { coveredByRecorded, descriptionText, findRepeats, suggestMatches, tokens, type MatchBill, type MatchTxn } from "@/lib/bill-match";
 import { SPENDING_TYPES, displayAccountName, type AccountType } from "@/lib/account-type";
 import { isEverydayCategory } from "@/lib/category-guess";
 import { getMonthView, recordActual, type MonthEntry } from "./month";
@@ -147,17 +147,23 @@ async function buildReview(): Promise<Review> {
   // Merchants that paid each bill before, by name: a merchant renamed by the bank still counts.
   const paidBy = (await prisma.actualEntry.findMany({
     where: { lineItemId: { in: [...new Set(bills.map((b) => b.lineItemId))] }, bankTransactionId: { not: null }, createdAt: { gte: new Date(Date.now() - 730 * DAY) } },
-    select: { lineItemId: true, bankTransaction: { select: { merchant: true } } },
-  })) as Array<{ lineItemId: string; bankTransaction: { merchant: string } | null }>;
+    select: { lineItemId: true, bankTransaction: { select: { merchant: true, description: true } } },
+  })) as Array<{ lineItemId: string; bankTransaction: { merchant: string; description: string } | null }>;
   const knownWords = new Map<string, Set<string>>();
   // Words any bank puts on many merchants don't identify one.
   const generic = new Set(["check", "transfer", "from", "shares", "debit", "credit", "ach", "deposit", "purchase", "pos", "card", "bank", "web", "com", "www", "pay", "auto"]);
   for (const p of paidBy) if (p.bankTransaction) for (const w of tokens(p.bankTransaction.merchant)) if (!generic.has(w)) knownWords.set(p.lineItemId, (knownWords.get(p.lineItemId) ?? new Set()).add(w));
+  const knownTexts = new Map<string, Set<string>>();
+  for (const p of paidBy) {
+    const text = p.bankTransaction ? descriptionText(p.bankTransaction.description) : "";
+    if (text) knownTexts.set(p.lineItemId, (knownTexts.get(p.lineItemId) ?? new Set()).add(text));
+  }
   const matchBills: MatchBill[] = bills.map((b) => ({
     lineItemId: b.lineItemId, year: b.year, month: b.month, name: b.name, kind: b.kind, dueDay: b.dueDay, budgetedCents: b.budgetedCents,
     overdue: b.carriedFrom !== null, category: b.categoryName,
     // Words describing the bill ("insurance") say nothing about which company it is.
     knownWords: [...(knownWords.get(b.lineItemId) ?? [])].filter((w) => !tokens(`${b.name} ${b.categoryName ?? ""}`).has(w)),
+    knownTexts: [...(knownTexts.get(b.lineItemId) ?? [])],
   }));
   // Every open month per bill, so a confirmed payment can go to another one.
   const openMonths = new Map<string, Array<{ year: number; month: number }>>();
