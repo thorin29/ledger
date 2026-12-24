@@ -6,6 +6,7 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
   <Overview>
     Self-hosted budgeting. Plans recurring bills and income by month, tracks what
     has actually been paid, and projects the bills account forward to show how

@@ -77,13 +77,16 @@ CREATE DATABASE budget OWNER budget;
 ```sh
 docker run -d \
   --name budget \
+  --restart unless-stopped \
   -e DATABASE_URL="postgresql://budget:choose-a-strong-password@<postgres-host>:5432/budget?schema=public" \
   -e TZ="UTC" \
   -v /path/to/appdata/budget:/app/data \
   ghcr.io/thorin29/ledger:latest
 ```
 
-Migrations apply automatically on start, so upgrading is pulling a newer image.
+Migrations apply automatically on start, so upgrading is pulling a newer image. On start the
+container waits up to five minutes for the database (`DB_WAIT_SECONDS`), so it can start before
+PostgreSQL after a reboot.
 
 ### 3. Create your account
 
@@ -130,7 +133,8 @@ See `.env.example` for the full list.
 ### Unraid
 
 `unraid-template.xml` can be imported directly. Set `DATABASE_URL` and point the
-data volume at your appdata share.
+data volume at your appdata share. The template restarts the container if it stops on its own
+(`--restart=unless-stopped` under Extra Parameters).
 
 ## Security
 

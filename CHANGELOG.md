@@ -3,6 +3,13 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.130.3]
+
+### Fixed
+- After a server reboot, the container waits for the database (up to five minutes,
+  `DB_WAIT_SECONDS`) instead of stopping when PostgreSQL comes up after it.
+- The Unraid template and the `docker run` example restart the container if it stops on its own.
+
 ## [0.130.2]
 
 ### Fixed
