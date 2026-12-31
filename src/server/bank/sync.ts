@@ -291,6 +291,32 @@ export async function pushLinkedBalances(): Promise<void> {
 }
 
 /**
+ * Puts back a transfer pair whose one side an earlier refresh cut loose: the other side still
+ * names it, and it hasn't been tied to anything since (no category, bill or person). Earlier
+ * versions reset a payment whose card credit posted the day before the refresh window.
+ */
+async function repairHalfTransfers(sinceDay: Date): Promise<number> {
+  const halves = (await prisma.bankTransaction.findMany({
+    where: { kind: "TRANSFER", transferOfId: { not: null }, postedOn: { gte: new Date(sinceDay.getTime() - 120 * DAY) } },
+    select: { id: true, transferOfId: true },
+  })) as Array<{ id: string; transferOfId: string }>;
+  if (!halves.length) return 0;
+  const loose = (await prisma.bankTransaction.findMany({
+    where: { id: { in: halves.map((h) => h.transferOfId) }, kind: "NORMAL", transferOfId: null, categoryId: null, personId: null, actual: null, splits: { none: {} }, account: { hidden: false } },
+    select: { id: true },
+  })) as Array<{ id: string }>;
+  const looseIds = new Set(loose.map((l) => l.id));
+  let fixed = 0;
+  for (const h of halves) {
+    if (!looseIds.has(h.transferOfId)) continue;
+    looseIds.delete(h.transferOfId);
+    await prisma.bankTransaction.update({ where: { id: h.transferOfId }, data: { kind: "TRANSFER", transferOfId: h.id } });
+    fixed += 1;
+  }
+  return fixed;
+}
+
+/**
  * Re-derives transfers and verification noise from `since` on. Pairs touching
  * a hidden account are undone first.
  */
@@ -303,16 +329,23 @@ export async function refreshTransfers(since: Date): Promise<number> {
     where: { kind: "TRANSFER", postedOn: { gte: sinceDay }, NOT: { account: included } },
     data: { kind: "NORMAL", transferOfId: null },
   });
-  // Partners of rows just reset.
+  // Partners of rows just reset. A partner posted before `since` (a card credited the day before
+  // the payment left checking) still counts: it's looked up by id, not by date.
   const orphans = (await prisma.bankTransaction.findMany({
     where: { kind: "TRANSFER", postedOn: { gte: sinceDay } },
     select: { id: true, transferOfId: true },
   })) as Array<{ id: string; transferOfId: string | null }>;
-  const transferIds = new Set(orphans.map((o) => o.id));
-  const lonely = orphans.filter((o) => !o.transferOfId || !transferIds.has(o.transferOfId)).map((o) => o.id);
+  const partnerIds = orphans.map((o) => o.transferOfId).filter((id): id is string => !!id);
+  const partners = (await prisma.bankTransaction.findMany({
+    where: { id: { in: partnerIds }, kind: "TRANSFER" },
+    select: { id: true, transferOfId: true },
+  })) as Array<{ id: string; transferOfId: string | null }>;
+  const pointsBack = new Map(partners.map((p) => [p.id, p.transferOfId]));
+  const lonely = orphans.filter((o) => !o.transferOfId || pointsBack.get(o.transferOfId) !== o.id).map((o) => o.id);
   if (lonely.length) {
     await prisma.bankTransaction.updateMany({ where: { id: { in: lonely } }, data: { kind: "NORMAL", transferOfId: null } });
   }
+  await repairHalfTransfers(sinceDay);
 
   const rows = (await prisma.bankTransaction.findMany({
     where: { postedOn: { gte: sinceDay }, kind: "NORMAL", pending: false, account: included },

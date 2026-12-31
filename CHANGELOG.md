@@ -3,6 +3,14 @@
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org):
 the minor number moves when features land, the patch number for fixes.
 
+## [0.130.4]
+
+### Fixed
+- A card payment whose card credit posted the day before stayed a transfer only until a sync's
+  window started between the two days; then the payment side was cut loose and showed under
+  Review › Needs a Category. Pairs are now checked by id, not date, and pairs already cut loose
+  are put back.
+
 ## [0.130.3]
 
 ### Fixed
